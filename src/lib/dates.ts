@@ -1,3 +1,5 @@
+import type { PaySchedule } from './types'
+
 export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -37,25 +39,62 @@ export function nextDayOfMonth(day: number, today: string) {
   return isoDate(year, month, day) < today ? addMonth(month, year) : { dueMonth: month, dueYear: year }
 }
 
-/** First 15th or 30th (end of February) on or after today that hasn't been split yet. */
-export function nextPayday(today: string, coveredThrough: string | null): string {
-  let [year, month] = parts(today)
+export const DEFAULT_PAY: PaySchedule = { kind: 'cutoffs', days: [15, 30], anchor: '2026-01-02' }
+
+export const addDays = (iso: string, days: number) => {
+  const [y, m, d] = parts(iso)
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10)
+}
+
+const step = (pay: PaySchedule) => (pay.kind === 'biweekly' ? 14 : 7)
+const monthDays = (pay: PaySchedule) => (pay.kind === 'days' ? [...pay.days].sort((a, b) => a - b) : [15, 30])
+
+/** How many paydays a month holds, on average. */
+export const perMonth = (pay: PaySchedule) =>
+  pay.kind === 'cutoffs' || pay.kind === 'days' ? monthDays(pay).length : 52 / 12 / (step(pay) / 7)
+
+export function isPayday(date: string, pay: PaySchedule = DEFAULT_PAY): boolean {
+  if (pay.kind === 'none') return false
+  if (pay.kind === 'weekly' || pay.kind === 'biweekly') return daysUntil(pay.anchor, date) % step(pay) === 0
+  const [year, month] = parts(date)
+  // A day the month doesn't have falls on its last day.
+  return monthDays(pay).some((day) => isoDate(year, month, day) === date)
+}
+
+/**
+ * First payday on or after today that hasn't been split yet.
+ * With no fixed date there are none, so this is simply a week away.
+ */
+export function nextPayday(today: string, coveredThrough: string | null, pay: PaySchedule = DEFAULT_PAY): string {
+  if (pay.kind === 'none') return addDays(today, 7)
+  const from = coveredThrough && coveredThrough >= today ? addDays(coveredThrough, 1) : today
+  if (pay.kind === 'weekly' || pay.kind === 'biweekly') {
+    const every = step(pay)
+    return addDays(pay.anchor, Math.ceil(daysUntil(pay.anchor, from) / every) * every)
+  }
+  let [year, month] = parts(from)
   for (;;) {
-    for (const day of [15, 30]) {
+    for (const day of monthDays(pay)) {
       const date = isoDate(year, month, day)
-      if (date >= today && (!coveredThrough || date > coveredThrough)) return date
+      if (date >= from) return date
     }
     ;({ dueMonth: month, dueYear: year } = addMonth(month, year))
   }
 }
 
-/** Paydays left up to the due date. At least 1: something already due must be funded now. */
-export function cutoffsLeft(today: string, due: string, coveredThrough: string | null): number {
+/** Paydays (or weeks) left up to the due date. At least 1: something already due must be funded now. */
+export function cutoffsLeft(
+  today: string,
+  due: string,
+  coveredThrough: string | null,
+  pay: PaySchedule = DEFAULT_PAY,
+): number {
+  if (pay.kind === 'none') return Math.max(1, Math.ceil(daysUntil(today, due) / 7))
   let count = 0
-  let payday = nextPayday(today, coveredThrough)
+  let payday = nextPayday(today, coveredThrough, pay)
   while (payday <= due) {
     count++
-    payday = nextPayday(today, payday)
+    payday = nextPayday(today, payday, pay)
   }
   return Math.max(1, count)
 }

@@ -1,3 +1,4 @@
+import { DEFAULT_PAY } from './dates'
 import { SPEND, WALLET_IDS } from './types'
 import type { Settings, State } from './types'
 
@@ -74,6 +75,11 @@ const isState = shape({
     theme: oneOf('light', 'dark'),
     efMonths: within(1, 24),
     salaryWallet: wallet,
+    pay: shape({
+      kind: oneOf('cutoffs', 'days', 'weekly', 'biweekly', 'none'),
+      days: (v) => list(within(1, 31))(v) && (v as unknown[]).length > 0,
+      anchor: isoDay,
+    }),
     incomes: list(shape({ id: text, name: text, amount, day: within(1, 31) })),
   }),
   wants: shape({ cap: amount, left: amount, resetOn: (v) => v === null || isoDay(v) }),
@@ -90,6 +96,7 @@ export const defaultSettings = (): Settings => ({
   theme: 'light',
   efMonths: 3,
   salaryWallet: 'gcash',
+  pay: DEFAULT_PAY,
   incomes: [
     { id: 'cutoff15', name: '15th cutoff', amount: 0, day: 15 },
     { id: 'cutoff30', name: '30th cutoff', amount: 0, day: 30 },

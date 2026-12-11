@@ -41,8 +41,8 @@ export function QuickLogSheet({
   const [kind, setKind] = useState<Entry['kind'] | 'tithe'>(titheOnly ? 'tithe' : 'expense')
   const [typed, setAmount] = useState<Centavos>(0)
   const [income, setIncome] = useState<Centavos>(0)
-  const [rate, setRate] = useState<'10' | '5' | '15' | 'manual'>('10')
-  const amount = kind === 'tithe' && rate !== 'manual' ? percentOf(income, Number(rate)) : typed
+  // Tithe is always a tenth of the income entered.
+  const amount = kind === 'tithe' ? percentOf(income, 10) : typed
   const [walletId, setWallet] = useState<WalletId>('gcash')
   const [toWalletId, setToWallet] = useState<WalletId>('gotyme')
   const [bucketId, setBucket] = useState('')
@@ -88,8 +88,7 @@ export function QuickLogSheet({
     if (isSwipe) {
       dispatch({ type: 'swipe', amount, label: note || t('Card / BNPL swipe'), today })
     } else if (kind === 'tithe') {
-      const label = rate === 'manual' ? t('Tithe') : `${t('Tithe')} (${rate}%)`
-      dispatch({ type: 'expense', amount, walletId, label, tithe: true, today })
+      dispatch({ type: 'expense', amount, walletId, label: `${t('Tithe')} (10%)`, tithe: true, today })
     } else if (kind === 'transfer') dispatch({ type: 'transfer', amount, from: walletId, to: toWalletId, today })
     else if (kind === 'income') dispatch({ type: 'income', amount, walletId, label: note || t('Income'), today })
     else
@@ -145,31 +144,16 @@ export function QuickLogSheet({
           ]}
         />
         )}
-        {kind === 'tithe' && (
+        {kind === 'tithe' ? (
           <>
-            <Segmented
-              label={t('Tithe rate')}
-              value={rate}
-              onChange={setRate}
-              options={[
-                ['10', '10%'],
-                ['5', '5%'],
-                ['15', '15%'],
-                ['manual', t('Manual')],
-              ]}
-            />
-            {rate !== 'manual' && (
-              <Field label={t('Income to tithe from')}>
-                <MoneyInput label={t('Income to tithe from')} value={income} onChange={setIncome} />
-              </Field>
-            )}
+            <Field label={t('Income to tithe from')}>
+              <MoneyInput label={t('Income to tithe from')} value={income} onChange={setIncome} />
+            </Field>
+            <p className="flex items-baseline justify-between text-sm">
+              <span className="text-muted">{t('Tithe')} (10%)</span>
+              <Peso value={amount} className="text-lg font-semibold" />
+            </p>
           </>
-        )}
-        {kind === 'tithe' && rate !== 'manual' ? (
-          <p className="flex items-baseline justify-between text-sm">
-            <span className="text-muted">{t('Tithe')}</span>
-            <Peso value={amount} className="text-lg font-semibold" />
-          </p>
         ) : (
           <Field label={t('Amount')}>
             <MoneyInput label={t('Amount')} value={typed} onChange={setAmount} />

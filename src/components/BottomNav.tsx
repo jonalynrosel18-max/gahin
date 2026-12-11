@@ -12,7 +12,10 @@ export const tabs = () =>
     { id: 'clients', label: t('Clients'), icon: Briefcase },
   ] as const
 
-export function BottomNav({ tab, onChange }: { tab: TabId; onChange: (tab: TabId) => void }) {
+/** The calendar is a screen too, reached from the header rather than this bar. */
+export type View = TabId | 'calendar'
+
+export function BottomNav({ tab, onChange }: { tab: View; onChange: (tab: TabId) => void }) {
   return (
     <nav
       aria-label={t('Main')}

@@ -71,7 +71,9 @@ export function BucketCard({
           </span>
         ) : left > 0 ? (
           <span className="text-muted">
-            {t('Save {amount} / cutoff to hit goal', { amount: formatPeso(perCutoff(state, bucket, today)) })}
+            {state.settings.pay.kind === 'none'
+              ? t('Save {amount} / week to hit goal', { amount: formatPeso(perCutoff(state, bucket, today)) })
+              : t('Save {amount} / payday to hit goal', { amount: formatPeso(perCutoff(state, bucket, today)) })}
           </span>
         ) : pending ? (
           <span className="text-muted">

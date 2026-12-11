@@ -27,7 +27,18 @@ export interface Income {
   day: number
 }
 
+/** How money usually arrives. */
+export interface PaySchedule {
+  /** `cutoffs` is the 15th and 30th; `none` means no fixed date, paced by the week. */
+  kind: 'cutoffs' | 'days' | 'weekly' | 'biweekly' | 'none'
+  /** Days of the month, for `days`. */
+  days: number[]
+  /** Any one payday, for `weekly` and `biweekly`. */
+  anchor: string
+}
+
 export interface Settings {
+  pay: PaySchedule
   hideAmounts: boolean
   /** Start every launch with balances masked. */
   hideOnLaunch: boolean

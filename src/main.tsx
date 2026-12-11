@@ -1,14 +1,17 @@
+import '@fontsource-variable/cinzel'
 import '@fontsource-variable/inter'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { Splash } from './components/Splash'
 import './index.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
       <App />
+      <Splash />
     </ErrorBoundary>
   </StrictMode>,
 )

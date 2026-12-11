@@ -7,7 +7,7 @@ export const percentOf = (amount: Centavos, percent: number) => Math.round((amou
 /** The next payday whose money you don't have yet. */
 function nextIncomeDate(s: State, today: string) {
   const covered = s.coveredThrough && s.coveredThrough > today ? s.coveredThrough : today
-  return nextPayday(today, covered)
+  return nextPayday(today, covered, s.settings.pay)
 }
 
 /**

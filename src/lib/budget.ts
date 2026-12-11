@@ -1,4 +1,4 @@
-import { addMonth, cutoffsLeft, isoDate, nextDayOfMonth, nextDueFor, nextPayday } from './dates'
+import { addMonth, cutoffsLeft, isoDate, nextDayOfMonth, nextDueFor, nextPayday, perMonth } from './dates'
 import { owedOn, paidOn } from './clients'
 import { formatPeso } from './money'
 import { WALLET_IDS, WALLET_NAMES } from './types'
@@ -46,16 +46,20 @@ export const earmarked = (s: State, wallet: WalletId) =>
   sum(s.buckets.filter((b) => b.walletId === wallet).map((b) => b.saved)) +
   sum(s.transfers.filter((t) => !t.done && t.from === wallet).map(transferAmount))
 
+/** Money in a wallet that nothing has been set aside from. */
+export const available = (s: State, wallet: WalletId) => Math.max(0, s.balances[wallet] - earmarked(s, wallet))
+
 /** Still to be set aside this cycle. */
 export const remaining = (s: State, b: Bucket) => Math.max(0, b.target - b.saved - b.spent - pendingFor(s, b.id))
 
 /** Rounded up to a whole peso so transfers are easy to type. */
 export function perCutoff(s: State, b: Bucket, today: string): Centavos {
   // No deadline, so nothing to pace unless a freed installment was pointed here.
-  if (b.category === 'emergency') return Math.min(remaining(s, b), Math.ceil((b.boost ?? 0) / 200) * 100)
+  if (b.category === 'emergency') return Math.min(remaining(s, b), Math.ceil((b.boost ?? 0) / perMonth(s.settings.pay) / 100) * 100)
   const left = remaining(s, b)
-  // A monthly boost is spread over the two cutoffs.
-  const share = left / cutoffsLeft(today, dueDate(b), s.coveredThrough) + (b.boost ?? 0) / 2
+  // A monthly boost is spread over the month's paydays.
+  const { pay } = s.settings
+  const share = left / cutoffsLeft(today, dueDate(b), s.coveredThrough, pay) + (b.boost ?? 0) / perMonth(pay)
   return Math.min(left, Math.ceil(share / 100) * 100)
 }
 
@@ -114,6 +118,7 @@ export type Action =
   | { type: 'logPayment'; id: string; amount: Centavos; walletId: WalletId; note: string; now: string; today: string }
   | { type: 'undoPayment'; id: string; paymentId: string }
   | { type: 'saveBucket'; input: BucketInput; today: string }
+  | { type: 'fund'; id: string; from: WalletId; amount: Centavos; today: string }
   | { type: 'deleteBucket'; id: string }
   | { type: 'split'; amount: Centavos; source: WalletId; allocations: Record<string, Centavos>; today: string }
   | { type: 'toggleTransfer'; id: string; today: string }
@@ -340,8 +345,11 @@ export function reducer(s: State, a: Action): State {
       return shares.reduce((acc, [id, amount]) => payDebt(acc, id, amount, a.walletId, a.today), next)
     }
 
-    case 'setSettings':
-      return { ...s, settings: { ...s.settings, ...a.patch } }
+    case 'setSettings': {
+      const next = { ...s, settings: { ...s.settings, ...a.patch } }
+      // What was covered under the old schedule says nothing about the new one.
+      return a.patch.pay ? { ...next, coveredThrough: null } : next
+    }
 
     case 'setWantsCap': {
       if (!Number.isSafeInteger(a.cap) || a.cap < 0) return s
@@ -424,6 +432,27 @@ export function reducer(s: State, a: Action): State {
       }
     }
 
+    case 'fund': {
+      const bucket = s.buckets.find((b) => b.id === a.id)
+      if (!bucket || !validAmount(a.amount) || a.amount > remaining(s, bucket) || a.amount > available(s, a.from)) return s
+      const buckets = s.buckets.map((b) => (b.id === bucket.id ? { ...b, saved: b.saved + a.amount } : b))
+      // Money already in the bucket's wallet only changes what it is meant for.
+      if (a.from === bucket.walletId) return { ...s, buckets }
+      return {
+        ...s,
+        buckets,
+        balances: adjust(adjust(s.balances, a.from, -a.amount), bucket.walletId, a.amount),
+        entries: log(s, {
+          date: a.today,
+          kind: 'transfer',
+          amount: a.amount,
+          walletId: a.from,
+          toWalletId: bucket.walletId,
+          label: `${tr('Set aside')}: ${bucket.name}`,
+        }),
+      }
+    }
+
     case 'deleteBucket':
       return {
         ...s,
@@ -446,7 +475,9 @@ export function reducer(s: State, a: Action): State {
         balances: adjust(s.balances, a.source, a.amount),
         transfers: reserved.transfers.filter((t) => !t.done),
         entries: log(s, { date: a.today, kind: 'income', amount: a.amount, walletId: a.source, label: tr('Payday') }),
-        coveredThrough: nextPayday(a.today, s.coveredThrough),
+        // With no fixed date, nothing is counted as already received.
+        coveredThrough:
+          s.settings.pay.kind === 'none' ? null : nextPayday(a.today, s.coveredThrough, s.settings.pay),
       }
     }
 

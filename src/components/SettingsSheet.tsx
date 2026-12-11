@@ -5,6 +5,7 @@ import { newId } from '../lib/budget'
 import { emptyState, seedState } from '../lib/seed'
 import type { Income, Settings, State } from '../lib/types'
 import { BackupPanel } from './BackupPanel'
+import { PayScheduleFields } from './PayScheduleFields'
 import {
   ConfirmButton,
   Field,
@@ -92,9 +93,12 @@ export function SettingsSheet({
         </section>
 
         <section className="space-y-2">
-          <SectionTitle>{t('Payday & cutoffs')}</SectionTitle>
+          <SectionTitle>{t('Payday')}</SectionTitle>
           <div className={`${card} space-y-3 p-4`}>
-            <p className="text-xs text-muted">{t('Monthly income. Day 15 and 30 are your two cutoffs.')}</p>
+            <PayScheduleFields pay={settings.pay} today={today} onChange={(pay) => set({ pay })} />
+            <p className="border-t border-line pt-3 text-xs text-muted">
+              {t('Your usual income each month, for the yearly estimate. Day is when it arrives.')}
+            </p>
             {settings.incomes.map((i) => (
               <div key={i.id} className="space-y-2 border-b border-line pb-3">
                 <div className="flex gap-2">

@@ -1,7 +1,7 @@
-import { Eye, EyeOff, Plus, Settings } from 'lucide-react'
+import { CalendarDays, Eye, EyeOff, Plus, Settings } from 'lucide-react'
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { BottomNav, tabs } from './components/BottomNav'
-import type { TabId } from './components/BottomNav'
+import type { View } from './components/BottomNav'
 import { PaydayWizard } from './components/PaydayWizard'
 import { QuickLogSheet } from './components/QuickLogSheet'
 import { RolloverPrompt } from './components/RolloverPrompt'
@@ -15,6 +15,7 @@ import { emptyState, seedState } from './lib/seed'
 import { fromStorageEvent, loadState, saveState } from './lib/storage'
 import type { State } from './lib/types'
 import { Buckets } from './screens/Buckets'
+import { Calendar } from './screens/Calendar'
 import { Clients } from './screens/Clients'
 import { Overview } from './screens/Overview'
 import { Wallets } from './screens/Wallets'
@@ -26,7 +27,9 @@ export default function App() {
   // Nothing is saved until the first-launch choice is made.
   const [fresh, setFresh] = useState(saved === null)
   const fromOtherTab = useRef<State | null>(null)
-  const [tab, setTab] = useState<TabId>('overview')
+  const [tab, setTab] = useState<View>('overview')
+  // Where the header's calendar button returns to.
+  const [back, setBack] = useState<View>('overview')
   const [sheet, setSheet] = useState<'log' | 'tithe' | 'settings' | null>(null)
   const [toast, setToast] = useState<{ message: string; id: number } | null>(null)
   const [resets, setResets] = useState(0)
@@ -43,6 +46,12 @@ export default function App() {
     dispatch({ type: 'replace', state: next })
     setResets((n) => n + 1)
     setLater([])
+  }
+
+  const go = (next: View) => {
+    if (next === 'calendar' && tab !== 'calendar') setBack(tab)
+    setTab(next)
+    window.scrollTo(0, 0)
   }
 
   const notify = useCallback((message: string) => setToast({ message, id: Date.now() }), [])
@@ -108,10 +117,19 @@ export default function App() {
     <div className={`mx-auto min-h-dvh max-w-md border-line bg-paper sm:border-x ${hidden ? 'hide-amounts' : ''}`}>
       <header className="sticky top-0 z-10 flex items-center justify-between bg-paper px-4 pb-2 pt-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-sage-ink">Gahin</p>
-          <h1 className="text-xl font-semibold tracking-tight">{tabs().find((x) => x.id === tab)!.label}</h1>
+          <p className="font-display text-base font-bold tracking-[0.3em] text-primary">GAHIN</p>
+          <h1 className="text-xl font-semibold tracking-tight">{tab === 'calendar' ? t('Calendar') : tabs().find((x) => x.id === tab)!.label}</h1>
         </div>
         <div className="-mr-2 flex text-muted">
+          <button
+            type="button"
+            aria-label={t('Calendar')}
+            aria-pressed={tab === 'calendar'}
+            onClick={() => go(tab === 'calendar' ? back : 'calendar')}
+            className={`rounded-lg p-2 ${tab === 'calendar' ? 'bg-primary text-on-primary' : ''}`}
+          >
+            <CalendarDays size={20} />
+          </button>
           <button
             type="button"
             aria-label={t('Hide balances')}
@@ -136,10 +154,8 @@ export default function App() {
             notify={notify}
             onTithe={() => setSheet('tithe')}
             onSettings={() => setSheet('settings')}
-            onClients={() => {
-              setTab('clients')
-              window.scrollTo(0, 0)
-            }}
+            onClients={() => go('clients')}
+            onCalendar={() => go('calendar')}
           />
         )}
         {tab === 'buckets' && (
@@ -155,12 +171,13 @@ export default function App() {
           <PaydayWizard key={resets} state={state} today={today} dispatch={dispatch} notify={notify} />
         )}
         {tab === 'clients' && <Clients state={state} today={today} dispatch={dispatch} notify={notify} />}
+        {tab === 'calendar' && <Calendar state={state} today={today} dispatch={dispatch} notify={notify} />}
         {tab === 'wallets' && (
           <Wallets state={state} today={today} dispatch={dispatch} notify={notify} />
         )}
       </main>
 
-      {tab !== 'payday' && tab !== 'clients' && (
+      {tab !== 'payday' && tab !== 'clients' && tab !== 'calendar' && (
         <button
           type="button"
           aria-label={t('Quick log')}
@@ -171,13 +188,7 @@ export default function App() {
         </button>
       )}
 
-      <BottomNav
-        tab={tab}
-        onChange={(next) => {
-          setTab(next)
-          window.scrollTo(0, 0)
-        }}
-      />
+      <BottomNav tab={tab} onChange={go} />
 
       {rollover && !sheet && (
         <RolloverPrompt

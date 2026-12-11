@@ -30,7 +30,9 @@ export function PurchaseCheck({ state, today, onClose }: { state: State; today: 
                 {result.verdict === 'delays' && t('Careful — it eats into your buckets.')}
                 {result.verdict === 'no' && t('Not yet.')}
               </p>
-              <p className="mt-2 text-sm text-muted">{t('Daily budget until {date}', { date: formatDay(payday) })}</p>
+              <p className="mt-2 text-sm text-muted">{state.settings.pay.kind === 'none'
+                  ? t('Daily budget for the next 7 days')
+                  : t('Daily budget until {date}', { date: formatDay(payday) })}</p>
               <p className="text-lg font-medium">
                 <Peso value={result.before} /> → <Peso value={result.after} />
               </p>
@@ -38,7 +40,7 @@ export function PurchaseCheck({ state, today, onClose }: { state: State; today: 
             {result.verdict === 'delays' && (
               <ul className={`${card} divide-y divide-line`}>
                 {result.delayed.map(({ bucket, taken }) => {
-                  const cutoffs = cutoffsLeft(today, dueDate(bucket), state.coveredThrough)
+                  const cutoffs = cutoffsLeft(today, dueDate(bucket), state.coveredThrough, state.settings.pay)
                   return (
                     <li key={bucket.id} className="px-4 py-3 text-sm">
                       <div className="flex justify-between gap-3">
@@ -51,10 +53,15 @@ export function PurchaseCheck({ state, today, onClose }: { state: State; today: 
                         <p className="text-xs text-danger">{t('This eats into your emergency fund.')}</p>
                       ) : (
                       <p className="text-xs text-muted">
-                        {t('Then needs {amount} per cutoff. Cutoffs left: {n}', {
+                        {t(
+                          state.settings.pay.kind === 'none'
+                            ? 'Then needs {amount} per week. Weeks left: {n}'
+                            : 'Then needs {amount} per payday. Paydays left: {n}',
+                          {
                           amount: formatPeso(Math.ceil((remaining(state, bucket) + taken) / cutoffs)),
                           n: cutoffs,
-                        })}
+                          },
+                        )}
                       </p>
                       )}
                     </li>

@@ -3,7 +3,7 @@ import { ArrowLeft } from 'lucide-react'
 import { useState } from 'react'
 import { byDue, dueDate, perCutoff, recommendSplit, remaining } from '../lib/budget'
 import type { Action } from '../lib/budget'
-import { cutoffsLeft, formatDay, nextPayday } from '../lib/dates'
+import { cutoffsLeft, formatDay, isoDate, nextPayday } from '../lib/dates'
 import { formatPeso } from '../lib/money'
 import { WALLET_NAMES } from '../lib/types'
 import type { Centavos, State, WalletId } from '../lib/types'
@@ -24,10 +24,15 @@ export function PaydayWizard({
   notify: (message: string) => void
 }) {
   const [step, setStep] = useState<1 | 2 | 3>(state.transfers.some((t) => !t.done) ? 3 : 1)
-  const payday = nextPayday(today, state.coveredThrough)
-  // Prefill with the income expected on this cutoff.
-  const cutoffDay = Number(payday.slice(8)) <= 15 ? 15 : 30
-  const expected = state.settings.incomes.filter((i) => i.day === cutoffDay).reduce((n, i) => n + i.amount, 0)
+  const { pay, incomes } = state.settings
+  const weekly = pay.kind === 'none'
+  const payday = nextPayday(today, state.coveredThrough, pay)
+  // Prefill with the income expected on this payday. Weekly pay doesn't match monthly entries.
+  const [year, month] = payday.split('-').map(Number)
+  const expected =
+    pay.kind === 'cutoffs' || pay.kind === 'days'
+      ? incomes.filter((i) => isoDate(year, month, i.day) === payday).reduce((n, i) => n + i.amount, 0)
+      : 0
   const [amount, setAmount] = useState<Centavos>(expected)
   const [source, setSource] = useState<WalletId>(state.settings.salaryWallet)
   const [allocations, setAllocations] = useState<Record<string, Centavos>>({})
@@ -66,7 +71,9 @@ export function PaydayWizard({
             setStep(2)
           }}
         >
-          <p className="text-sm text-muted">{t('Splitting the {date} payday.', { date: formatDay(payday) })}</p>
+          <p className="text-sm text-muted">
+            {weekly ? t('Splitting money that just came in.') : t('Splitting the {date} payday.', { date: formatDay(payday) })}
+          </p>
           <label className="block">
             <span className="mb-1 block text-sm text-muted">{t('How much came in?')}</span>
             <MoneyInput label={t('Payday amount')} value={amount} onChange={setAmount} />
@@ -131,7 +138,9 @@ export function PaydayWizard({
                     {WALLET_NAMES[b.walletId]} ·{' '}
                     {b.category === 'emergency'
                       ? t('no deadline')
-                      : t('Cutoffs left: {n}', { n: cutoffsLeft(today, dueDate(b), state.coveredThrough) })}{' '}
+                      : weekly
+                        ? t('Weeks left: {n}', { n: cutoffsLeft(today, dueDate(b), state.coveredThrough, pay) })
+                        : t('Paydays left: {n}', { n: cutoffsLeft(today, dueDate(b), state.coveredThrough, pay) })}{' '}
                     · {t('suggested {amount}', { amount: formatPeso(perCutoff(state, b, today)) })}
                   </p>
                 </div>

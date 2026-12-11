@@ -3,7 +3,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { dueDate, perCutoff, reducer, remaining } from '../lib/budget'
 import type { Action, BucketInput } from '../lib/budget'
-import { MONTHS, cutoffsLeft, formatDay } from '../lib/dates'
+import { MONTHS, cutoffsLeft, formatDay, perMonth } from '../lib/dates'
 import { formatPeso } from '../lib/money'
 import type { Bucket, Category, State, WalletId } from '../lib/types'
 import { ConfirmButton, Field, MoneyInput, Peso, Segmented, Sheet, WalletSelect, inputClass, primaryButton } from './ui'
@@ -118,20 +118,23 @@ export function BucketForm({
           ) : preview && next ? (
             <>
               <div className="flex justify-between">
-                <span className="text-muted">{t('Per cutoff (15th / 30th)')}</span>
+                <span className="text-muted">{state.settings.pay.kind === 'none' ? t('Per week') : t('Per payday')}</span>
                 <Peso value={perCutoff(preview, next, today)} className="font-semibold" />
               </div>
               <div className="flex justify-between">
                 <span className="text-muted">{t('Per month')}</span>
                 <Peso
-                  value={Math.min(remaining(preview, next), perCutoff(preview, next, today) * 2)}
+                  value={Math.min(
+                    remaining(preview, next),
+                    Math.ceil(perCutoff(preview, next, today) * perMonth(state.settings.pay)),
+                  )}
                   className="font-semibold"
                 />
               </div>
               <p className="mt-1 text-xs text-muted">
-                {t('Cutoffs until {date}: {n}', {
+                {t(state.settings.pay.kind === 'none' ? 'Weeks until {date}: {n}' : 'Paydays until {date}: {n}', {
                   date: `${formatDay(dueDate(next))}, ${next.dueYear}`,
-                  n: cutoffsLeft(today, dueDate(next), preview.coveredThrough),
+                  n: cutoffsLeft(today, dueDate(next), preview.coveredThrough, state.settings.pay),
                 })}
               </p>
             </>

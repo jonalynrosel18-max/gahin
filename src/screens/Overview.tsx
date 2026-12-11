@@ -26,6 +26,7 @@ export function Overview({
   onTithe,
   onSettings,
   onClients,
+  onCalendar,
 }: {
   state: State
   today: string
@@ -34,6 +35,7 @@ export function Overview({
   onTithe: () => void
   onSettings: () => void
   onClients: () => void
+  onCalendar: () => void
 }) {
   const safe = safeToSpend(state)
   const owed = receivables(state).owed
@@ -66,10 +68,12 @@ export function Overview({
             <Peso value={daily.perDay} /> <span className="text-sm font-normal text-muted">{t('/ day')}</span>
           </p>
           <p className="text-xs text-muted">
-            {t(daily.days === 1 ? '1 day until {date}' : '{n} days until {date}', {
-              n: daily.days,
-              date: formatDay(daily.payday),
-            })}
+            {state.settings.pay.kind === 'none'
+              ? t('Spread over the next 7 days')
+              : t(daily.days === 1 ? '1 day until {date}' : '{n} days until {date}', {
+                  n: daily.days,
+                  date: formatDay(daily.payday),
+                })}
             {daily.due > 0 && ` · ${t('{amount} held for dues before then', { amount: formatPeso(daily.due) })}`}
           </p>
           <div className="mt-3 grid grid-cols-2 gap-2">
@@ -172,7 +176,12 @@ export function Overview({
       </section>
 
       <section className="space-y-2">
-        <SectionTitle>Jan–Dec</SectionTitle>
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-display text-sm font-bold uppercase tracking-[0.3em] text-primary">Jan–Dec</h2>
+          <button type="button" className="text-xs font-semibold text-primary" onClick={onCalendar}>
+            {t('Full Calendar')} →
+          </button>
+        </div>
         <TimelineStrip buckets={state.buckets} today={today} />
       </section>
 

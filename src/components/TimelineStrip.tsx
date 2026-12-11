@@ -1,5 +1,5 @@
 import { t } from '../lib/i18n'
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { MONTHS, daysUntil, nextDueFor } from '../lib/dates'
 import { byDue, dueDate } from '../lib/budget'
 import { formatPeso } from '../lib/money'
@@ -9,13 +9,6 @@ import { Peso, card } from './ui'
 export function TimelineStrip({ buckets, today }: { buckets: Bucket[]; today: string }) {
   const currentMonth = Number(today.slice(5, 7))
   const [selected, setSelected] = useState(currentMonth)
-  const stripRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    const strip = stripRef.current!
-    const pill = strip.children[currentMonth - 1] as HTMLElement
-    strip.scrollLeft = pill.offsetLeft - strip.offsetLeft - strip.clientWidth / 2 + pill.clientWidth / 2
-  }, [currentMonth])
 
   const events = buckets.filter((b) => b.category === 'event')
   const shown = events.filter((b) => b.dueMonth === selected).sort(byDue)
@@ -25,27 +18,36 @@ export function TimelineStrip({ buckets, today }: { buckets: Bucket[]; today: st
 
   return (
     <div>
-      <div ref={stripRef} className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">
+      <div className="grid grid-cols-6 gap-1.5">
         {MONTHS.map((name, i) => {
           const month = i + 1
           const due = events.filter((b) => b.dueMonth === month)
           const soon = due.some((b) => daysUntil(today, dueDate(b)) <= 30)
+          const active = selected === month
           return (
             <button
               key={name}
               type="button"
-              aria-pressed={selected === month}
+              aria-pressed={active}
+              aria-current={month === currentMonth ? 'date' : undefined}
               aria-label={t('{month}, events due: {n}', { month: name, n: due.length })}
               onClick={() => setSelected(month)}
-              className={`flex h-14 w-14 shrink-0 flex-col items-center justify-center gap-1.5 rounded-xl border text-sm font-medium ${
-                selected === month ? 'border-primary bg-primary text-on-primary' : 'border-line bg-card'
+              className={`flex h-[4.75rem] flex-col items-center justify-center gap-1 rounded-full border transition-colors ${
+                active
+                  ? 'border-primary bg-primary text-on-primary shadow-md shadow-primary/30'
+                  : month === currentMonth
+                    ? 'border-2 border-primary bg-card text-primary'
+                    : 'border-line bg-card'
               }`}
             >
-              {name}
+              <span className="font-display text-sm font-bold uppercase tracking-wider">{name}</span>
+              <span className={`text-[10px] leading-none ${active ? 'text-on-primary' : 'text-muted'}`}>
+                {nextDueFor(month, 31, today).dueYear}
+              </span>
               <span
                 aria-hidden
                 className={`h-1.5 w-1.5 rounded-full ${
-                  !due.length ? 'bg-transparent' : selected === month ? 'bg-tan' : soon ? 'bg-due' : 'bg-moss'
+                  !due.length ? 'bg-transparent' : active ? 'bg-tan' : soon ? 'bg-due' : 'bg-moss'
                 }`}
               />
             </button>
@@ -53,7 +55,7 @@ export function TimelineStrip({ buckets, today }: { buckets: Bucket[]; today: st
         })}
       </div>
 
-      <div className={`${card} mt-1 px-4 py-3`}>
+      <div className={`${card} mt-2 px-4 py-3`}>
         <p className="text-xs text-muted">
           {MONTHS[selected - 1]} {year}
         </p>
