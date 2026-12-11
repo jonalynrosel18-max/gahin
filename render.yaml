@@ -1,0 +1,11 @@
+# Render builds and publishes on every push to main.
+services:
+  - type: web
+    name: gahin
+    runtime: static
+    branch: main
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
