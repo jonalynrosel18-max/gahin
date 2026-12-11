@@ -22,7 +22,7 @@ Release builds (`npm run build`) include an app manifest and a service worker, s
 
 - All amounts are whole centavos.
 - Safe to Spend = total in wallets − saved in buckets − split pay not yet moved − unspent weekly wants.
-- Paydays are the 15th and 30th (end of February). A payday already split isn't counted again.
+- Paydays follow the schedule in Settings: the 15th and 30th (the default), chosen days, weekly, every 2 weeks, or no fixed date (paced by the week). A payday already split isn't counted again.
 - Suggested amounts are rounded up to a whole peso. If pay is short, the soonest due date is funded first.
 - Interest rates only give an estimate. Balances change when you log interest.
 - Paying a monthly bill, any amount, moves it to next month. An event moves to next year once its target is spent.
@@ -31,7 +31,8 @@ The gear icon holds Settings: language (EN / BIS), light or dark, privacy, emerg
 
 ## Tools
 
-- **Ikapulo:** quick log → Ikapulo. 10%, 5%, 15% or a manual amount.
+- **Tithe:** quick log → Tithe, always 10% of the income you enter.
+- **Calendar:** the header button. Bills, debts, paydays and client dues by day, with Fund, Pay and Collect.
 - **Petsa de Peligro Shield:** (Safe to Spend − unfunded dues before payday) ÷ days until payday.
 - **Paliton Ba Nako?:** preview only; borrows from the latest-due bucket first.
 - **13th Month:** Sweldo Split → simulator. Option A pays the smallest debt first, B funds events soonest first.
@@ -55,4 +56,4 @@ The gear icon holds Settings: language (EN / BIS), light or dark, privacy, emerg
 - `src/components` — one file per sheet or section
 
 New text on screen goes through `t('English')`, with its Bisaya added to `src/lib/bis.ts`.
-- `src/screens` — Overview, Buckets, Wallets
+- `src/screens` — Overview, Calendar, Buckets, Wallets, Clients
