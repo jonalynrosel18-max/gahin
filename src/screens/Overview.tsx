@@ -1,5 +1,6 @@
 import { ChevronRight, HandHeart, RotateCcw } from 'lucide-react'
 import { useState } from 'react'
+import { DailyCard } from '../components/DailyCard'
 import { PurchaseCheck } from '../components/PurchaseCheck'
 import { TimelineStrip } from '../components/TimelineStrip'
 import { Peso, Progress, SectionTitle, card, quietButton } from '../components/ui'
@@ -11,6 +12,7 @@ import { t } from '../lib/i18n'
 import { formatPeso } from '../lib/money'
 import { dailyBudget, runway } from '../lib/tools'
 import type { State } from '../lib/types'
+import { useFeedback } from '../components/feedback'
 
 function dueLabel(days: number) {
   if (days < 0) return t('{n} days overdue', { n: -days })
@@ -27,6 +29,7 @@ export function Overview({
   onSettings,
   onClients,
   onCalendar,
+  onAdd,
 }: {
   state: State
   today: string
@@ -36,7 +39,9 @@ export function Overview({
   onSettings: () => void
   onClients: () => void
   onCalendar: () => void
+  onAdd: () => void
 }) {
+  const { ask } = useFeedback()
   const safe = safeToSpend(state)
   const owed = receivables(state).owed
   const daily = dailyBudget(state, today)
@@ -114,6 +119,8 @@ export function Overview({
         </dl>
       </section>
 
+      <DailyCard state={state} today={today} dispatch={dispatch} onAdd={onAdd} />
+
       <section aria-label={t('Guilt-free wants')} className={`${card} px-4 py-3`}>
         {wants.cap > 0 ? (
           <>
@@ -130,10 +137,16 @@ export function Overview({
               <button
                 type="button"
                 className={quietButton}
-                onClick={() => {
-                  dispatch({ type: 'resetWants', today })
-                  notify(t('New week started'))
-                }}
+                onClick={() =>
+                  ask({
+                    title: t('Start a new week?'),
+                    detail: t('Your wants refill to {amount}.', { amount: formatPeso(wants.cap) }),
+                    onYes: () => {
+                      dispatch({ type: 'resetWants', today })
+                      notify(t('New week started'))
+                    },
+                  })
+                }
               >
                 <RotateCcw size={14} /> {t('New week')}
               </button>

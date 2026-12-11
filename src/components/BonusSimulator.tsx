@@ -3,8 +3,10 @@ import { useState } from 'react'
 import type { Action } from '../lib/budget'
 import { formatPeso } from '../lib/money'
 import { bonusPlan } from '../lib/tools'
+import { WALLET_NAMES } from '../lib/types'
 import type { Centavos, State, WalletId } from '../lib/types'
 import { Field, MoneyInput, Peso, Sheet, WalletSelect, primaryButton } from './ui'
+import { useFeedback } from './feedback'
 
 type Plan = 'debts' | 'goals'
 
@@ -26,6 +28,8 @@ export function BonusSimulator({
   const [tithe, setTithe] = useState(false)
   const [plan, setPlan] = useState<Plan>('debts')
 
+  const { ask } = useFeedback()
+
   const nameOf = (id: string) => [...state.debts, ...state.buckets].find((x) => x.id === id)?.name
 
   return (
@@ -34,8 +38,14 @@ export function BonusSimulator({
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault()
-          dispatch({ type: 'bonus', amount, walletId, tithe, plan, today })
-          onApplied(plan)
+          ask({
+            title: t('Apply this bonus?'),
+            detail: `${formatPeso(amount)} · ${WALLET_NAMES[walletId]}`,
+            onYes: () => {
+              dispatch({ type: 'bonus', amount, walletId, tithe, plan, today })
+              onApplied(plan)
+            },
+          })
         }}
       >
         <Field label={t('How much is the bonus?')}>

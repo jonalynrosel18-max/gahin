@@ -1,16 +1,17 @@
 import { CalendarDays, Eye, EyeOff, Plus, Settings } from 'lucide-react'
-import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
 import { BottomNav, tabs } from './components/BottomNav'
+import { useFeedback } from './components/feedback'
 import type { View } from './components/BottomNav'
 import { PaydayWizard } from './components/PaydayWizard'
 import { QuickLogSheet } from './components/QuickLogSheet'
 import { RolloverPrompt } from './components/RolloverPrompt'
 import { SettingsSheet } from './components/SettingsSheet'
 import { Welcome } from './components/Welcome'
-import { reducer } from './lib/budget'
+import { reducer, total } from './lib/budget'
 import { todayISO } from './lib/dates'
 import { setLang, t } from './lib/i18n'
-import { setAmountsHidden } from './lib/money'
+import { formatPeso, setAmountsHidden } from './lib/money'
 import { emptyState, seedState } from './lib/seed'
 import { fromStorageEvent, loadState, saveState } from './lib/storage'
 import type { State } from './lib/types'
@@ -31,7 +32,6 @@ export default function App() {
   // Where the header's calendar button returns to.
   const [back, setBack] = useState<View>('overview')
   const [sheet, setSheet] = useState<'log' | 'tithe' | 'settings' | null>(null)
-  const [toast, setToast] = useState<{ message: string; id: number } | null>(null)
   const [resets, setResets] = useState(0)
   // Rollover prompts the user closed without choosing.
   const [later, setLater] = useState<string[]>([])
@@ -54,12 +54,12 @@ export default function App() {
     window.scrollTo(0, 0)
   }
 
-  const notify = useCallback((message: string) => setToast({ message, id: Date.now() }), [])
+  const { ask, notify } = useFeedback()
 
   useEffect(() => {
     // Writing another tab's data straight back would bounce it between the two.
     if (fresh || state === fromOtherTab.current) return
-    if (!saveState(state)) notify(t("This browser isn't saving changes"))
+    if (!saveState(state)) notify(t("This browser isn't saving changes"), 'warn')
   }, [state, fresh, notify])
 
   // Two open tabs must not overwrite each other's entries.
@@ -85,12 +85,6 @@ export default function App() {
     document.title = `Gahin — ${t('budget, envelopes and debts')}`
   }, [lang])
 
-  useEffect(() => {
-    if (!toast) return
-    const timer = setTimeout(() => setToast(null), 2500)
-    return () => clearTimeout(timer)
-  }, [toast])
-
   // A tab left open overnight should not keep yesterday's date.
   useEffect(() => {
     const refresh = () => setToday(todayISO())
@@ -106,9 +100,31 @@ export default function App() {
     return (
       <Welcome
         lang={lang}
-        onLang={(next) => dispatch({ type: 'setSettings', patch: { lang: next } })}
-        onStart={(balances) => begin({ ...emptyState(), balances })}
-        onSample={() => begin(seedState(today))}
+        onLang={(next) => {
+          dispatch({ type: 'setSettings', patch: { lang: next } })
+          notify(next === 'en' ? 'Language changed' : 'Giusab ang pinulongan')
+        }}
+        onStart={(balances) => {
+          const next = { ...emptyState(), balances }
+          ask({
+            title: t('Start with these balances?'),
+            detail: formatPeso(total(next)),
+            onYes: () => {
+              begin(next)
+              notify(t('Welcome to Gahin'))
+            },
+          })
+        }}
+        onSample={() =>
+          ask({
+            title: t('Look around with sample data?'),
+            detail: t('You can erase it later in Settings.'),
+            onYes: () => {
+              begin(seedState(today))
+              notify(t('Sample data loaded'))
+            },
+          })
+        }
       />
     )
   }
@@ -134,7 +150,10 @@ export default function App() {
             type="button"
             aria-label={t('Hide balances')}
             aria-pressed={hidden}
-            onClick={() => dispatch({ type: 'setSettings', patch: { hideAmounts: !hidden } })}
+            onClick={() => {
+              dispatch({ type: 'setSettings', patch: { hideAmounts: !hidden } })
+              notify(hidden ? t('Balances shown') : t('Balances hidden'))
+            }}
             className="p-2"
           >
             {hidden ? <EyeOff size={20} /> : <Eye size={20} />}
@@ -156,6 +175,7 @@ export default function App() {
             onSettings={() => setSheet('settings')}
             onClients={() => go('clients')}
             onCalendar={() => go('calendar')}
+            onAdd={() => setSheet('log')}
           />
         )}
         {tab === 'buckets' && (
@@ -220,10 +240,6 @@ export default function App() {
           onClose={() => setSheet(null)}
         />
       )}
-
-      <div role="status" className="pointer-events-none fixed inset-x-0 bottom-36 z-20 flex justify-center px-4">
-        {toast && <p className="rounded-lg bg-primary px-3 py-2 text-sm text-on-primary">{toast.message}</p>}
-      </div>
     </div>
   )
 }

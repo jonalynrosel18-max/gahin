@@ -4,6 +4,7 @@ import type { Action } from '../lib/budget'
 import { formatPeso } from '../lib/money'
 import type { Rollover, State } from '../lib/types'
 import { Peso, SectionTitle, Sheet, card } from './ui'
+import { useFeedback } from './feedback'
 
 export function RolloverPrompt({
   rollover,
@@ -22,9 +23,17 @@ export function RolloverPrompt({
   const goals = state.buckets.filter((b) => b.category === 'event').sort(byDue)
   const option = `${card} flex w-full justify-between gap-3 px-4 py-3 text-left text-sm font-medium`
 
+  const { ask } = useFeedback()
+
   function choose(to: Extract<Action, { type: 'rollover' }>['to'], message: string) {
-    dispatch({ type: 'rollover', id: rollover.id, to })
-    notify(message)
+    ask({
+      title: t('Use {amount} / month this way?', { amount: formatPeso(rollover.amount) }),
+      detail: message,
+      onYes: () => {
+        dispatch({ type: 'rollover', id: rollover.id, to })
+        notify(message)
+      },
+    })
   }
 
   return (

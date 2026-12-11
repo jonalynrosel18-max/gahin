@@ -11,6 +11,7 @@ import { BonusSimulator } from './BonusSimulator'
 import { Cashflow } from './Cashflow'
 import { TransferChecklist } from './TransferChecklist'
 import { MoneyInput, Peso, WalletSelect, card, primaryButton, quietButton } from './ui'
+import { useFeedback } from './feedback'
 
 export function PaydayWizard({
   state,
@@ -40,6 +41,7 @@ export function PaydayWizard({
   const [stayed, setStayed] = useState<Centavos>(0)
   const [bonus, setBonus] = useState(false)
 
+  const { ask } = useFeedback()
   const open = state.buckets.filter((b) => remaining(state, b) > 0).sort(byDue)
   const allocated = open.reduce((n, b) => n + (allocations[b.id] ?? 0), 0)
   const leftover = amount - allocated
@@ -179,11 +181,18 @@ export function PaydayWizard({
             disabled={leftover < 0 || overfilled}
             onClick={() => {
               const chosen = Object.fromEntries(open.map((b) => [b.id, allocations[b.id] ?? 0]))
-              dispatch({ type: 'split', amount, source, allocations: chosen, today })
-              setStayed(open.filter((b) => b.walletId === source).reduce((n, b) => n + chosen[b.id], 0))
-              setAmount(0)
-              setStep(3)
-              window.scrollTo(0, 0)
+              ask({
+                title: t('Split this pay?'),
+                detail: t('{amount} goes to buckets', { amount: formatPeso(allocated) }),
+                onYes: () => {
+                  dispatch({ type: 'split', amount, source, allocations: chosen, today })
+                  notify(t('Pay split saved'))
+                  setStayed(open.filter((b) => b.walletId === source).reduce((n, b) => n + chosen[b.id], 0))
+                  setAmount(0)
+                  setStep(3)
+                  window.scrollTo(0, 0)
+                },
+              })
             }}
           >
             {t('Confirm split')}

@@ -6,7 +6,8 @@ import { t } from '../lib/i18n'
 import { formatPeso } from '../lib/money'
 import { WALLET_NAMES } from '../lib/types'
 import type { Payment, Project, State } from '../lib/types'
-import { ConfirmButton, Peso, Progress, card, quietButton } from './ui'
+import { DangerButton, Peso, Progress, card, quietButton } from './ui'
+import { useFeedback } from './feedback'
 
 export function ProjectCard({
   project,
@@ -21,7 +22,7 @@ export function ProjectCard({
   state: State
   today: string
   dispatch: (action: Action) => void
-  notify: (message: string) => void
+  notify: (message: string, tone?: 'done' | 'warn') => void
   onEdit: () => void
   onPay: () => void
 }) {
@@ -35,6 +36,8 @@ export function ProjectCard({
     soon: { text: t('Due in {n}d', { n: status.days }), tone: status.days <= 7 ? 'text-due' : 'text-muted' },
   }[status.kind]
 
+  const { ask } = useFeedback()
+
   function undo(payment: Payment) {
     if (payment.credited && state.balances[payment.walletId] < payment.amount) {
       return notify(
@@ -42,10 +45,19 @@ export function ProjectCard({
           wallet: WALLET_NAMES[payment.walletId],
           amount: formatPeso(state.balances[payment.walletId]),
         }),
+        'warn',
       )
     }
-    dispatch({ type: 'undoPayment', id: project.id, paymentId: payment.id })
-    notify(t('Payment removed'))
+    ask({
+      title: t('Undo this payment?'),
+      detail: `${project.client} · ${formatPeso(payment.amount)}`,
+      yes: t('Undo'),
+      danger: true,
+      onYes: () => {
+        dispatch({ type: 'undoPayment', id: project.id, paymentId: payment.id })
+        notify(t('Payment removed'))
+      },
+    })
   }
 
   return (
@@ -114,12 +126,7 @@ export function ProjectCard({
                   {formatStamp(x.at)}
                   {!x.credited && ` · ${t('not added to wallet')}`}
                 </span>
-                <ConfirmButton
-                  compact
-                  label={t('Undo')}
-                  confirm={t('Tap again to undo')}
-                  onConfirm={() => undo(x)}
-                />
+                <DangerButton compact label={t('Undo')} onClick={() => undo(x)} />
               </div>
             </li>
           ))}

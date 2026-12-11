@@ -8,6 +8,7 @@ import { WALLET_NAMES } from '../lib/types'
 import type { State } from '../lib/types'
 import { TransferTips } from './TransferTips'
 import { Peso, card, quietButton } from './ui'
+import { useFeedback } from './feedback'
 
 export function TransferChecklist({
   state,
@@ -18,8 +19,9 @@ export function TransferChecklist({
   state: State
   today: string
   dispatch: (action: Action) => void
-  notify: (message: string) => void
+  notify: (message: string, tone?: 'done' | 'warn') => void
 }) {
+  const { ask } = useFeedback()
   const nameOf = (id: string) => state.buckets.find((b) => b.id === id)?.name ?? t('Removed bucket')
 
   if (state.transfers.length === 0) {
@@ -39,7 +41,18 @@ export function TransferChecklist({
                 type="checkbox"
                 className="mt-0.5 h-5 w-5 shrink-0"
                 checked={move.done}
-                onChange={() => (blocked ? notify(blocked) : dispatch({ type: 'toggleTransfer', id: move.id, today }))}
+                onChange={() =>
+                  blocked
+                    ? notify(blocked, 'warn')
+                    : ask({
+                        title: move.done ? t('Mark this transfer as not done?') : t('Mark this transfer as done?'),
+                        detail: `${formatPeso(amount)} · ${WALLET_NAMES[move.from]} → ${WALLET_NAMES[move.to]}`,
+                        onYes: () => {
+                          dispatch({ type: 'toggleTransfer', id: move.id, today })
+                          notify(move.done ? t('Marked as not done') : t('Marked as done'))
+                        },
+                      })
+                }
               />
               <span className="min-w-0">
                 <span className={`block text-sm font-semibold ${move.done ? 'text-muted line-through' : ''}`}>

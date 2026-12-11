@@ -1,14 +1,18 @@
 import { Search } from 'lucide-react'
 import { useState } from 'react'
-import { formatDay } from '../lib/dates'
 import { t } from '../lib/i18n'
 import { WALLET_IDS, WALLET_NAMES } from '../lib/types'
-import type { Entry, WalletId } from '../lib/types'
-import { Peso, SectionTitle, card, inputClass, quietButton } from './ui'
+import type { Action } from '../lib/budget'
+import type { Entry, State, WalletId } from '../lib/types'
+import { EntryRow } from './EntryRow'
+import { EntrySheet } from './EntrySheet'
+import { SectionTitle, card, inputClass, quietButton } from './ui'
 
 const PAGE = 20
 
-export function Ledger({ entries }: { entries: Entry[] }) {
+export function Ledger({ state, today, dispatch }: { state: State; today: string; dispatch: (action: Action) => void }) {
+  const { entries } = state
+  const [editing, setEditing] = useState<Entry | null>(null)
   const [query, setQuery] = useState('')
   const [wallet, setWallet] = useState<WalletId | ''>('')
   const [kind, setKind] = useState<Entry['kind'] | ''>('')
@@ -16,7 +20,8 @@ export function Ledger({ entries }: { entries: Entry[] }) {
 
   const needle = query.trim().toLowerCase()
   // A card swipe hasn't left any wallet yet, so it doesn't match a wallet filter.
-  const matches = entries.filter(
+  // Newest day first, so something dated yesterday doesn't sit above today.
+  const matches = [...entries].sort((a, b) => b.date.localeCompare(a.date)).filter(
     (e) =>
       (!needle || e.label.toLowerCase().includes(needle)) &&
       (!wallet || (e.kind !== 'swipe' && (e.walletId === wallet || e.toWalletId === wallet))) &&
@@ -71,25 +76,16 @@ export function Ledger({ entries }: { entries: Entry[] }) {
           </li>
         )}
         {matches.slice(0, shown).map((e) => (
-          <li key={e.id} className="flex justify-between gap-3 px-4 py-3">
-            <div className="min-w-0">
-              <p className="truncate text-sm font-medium">{e.label}</p>
-              <p className="text-xs text-muted">
-                {formatDay(e.date)} · {e.kind === 'swipe' ? t('Card / BNPL') : WALLET_NAMES[e.walletId]}
-                {e.toWalletId && ` → ${WALLET_NAMES[e.toWalletId]}`}
-              </p>
-            </div>
-            <span className="shrink-0 text-sm font-medium">
-              {e.kind === 'expense' ? '−' : e.kind === 'income' ? '+' : ''}
-              <Peso value={e.amount} />
-            </span>
-          </li>
+          <EntryRow key={e.id} entry={e} onEdit={setEditing} />
         ))}
       </ul>
       {matches.length > shown && (
         <button type="button" className={`${quietButton} w-full`} onClick={() => setShown(shown + PAGE)}>
           {t('Show more')}
         </button>
+      )}
+      {editing && (
+        <EntrySheet entry={editing} state={state} today={today} dispatch={dispatch} onClose={() => setEditing(null)} />
       )}
     </section>
   )

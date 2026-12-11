@@ -54,7 +54,7 @@ export function Segmented<T extends string>({
           key={id}
           type="button"
           aria-pressed={value === id}
-          onClick={() => onChange(id)}
+          onClick={() => id !== value && onChange(id)}
           className={`h-8 flex-1 rounded-md text-sm font-medium ${value === id ? 'bg-primary text-on-primary' : 'text-muted'}`}
         >
           {text}
@@ -177,28 +177,24 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   )
 }
 
-/** Destructive actions take two taps. */
-export function ConfirmButton({
+/** Looks destructive; the caller asks for confirmation. */
+export function DangerButton({
   label,
-  confirm,
-  onConfirm,
+  onClick,
   compact = false,
 }: {
   label: string
-  confirm: string
-  onConfirm: () => void
+  onClick: () => void
   /** A small inline button for rows in a list. */
   compact?: boolean
 }) {
-  const [armed, setArmed] = useState(false)
   return (
     <button
       type="button"
-      onClick={() => (armed ? onConfirm() : setArmed(true))}
-      onBlur={() => setArmed(false)}
+      onClick={onClick}
       className={`rounded-lg border border-line bg-card font-medium text-danger ${compact ? 'shrink-0 px-2 py-1 text-xs' : 'h-11 w-full text-sm'}`}
     >
-      {armed ? confirm : label}
+      {label}
     </button>
   )
 }

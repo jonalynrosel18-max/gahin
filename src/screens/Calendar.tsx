@@ -1,7 +1,8 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { Bell, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { DayActionSheet } from '../components/DayActionSheet'
 import { PaymentSheet } from '../components/PaymentSheet'
+import { RemindersSheet } from '../components/RemindersSheet'
 import { Peso, card, quietButton } from '../components/ui'
 import { remaining } from '../lib/budget'
 import type { Action } from '../lib/budget'
@@ -29,6 +30,7 @@ export function Calendar({
 }) {
   const [selected, setSelected] = useState(today)
   const [action, setAction] = useState<{ mode: 'fund' | 'pay' | 'collect'; item: DayItem } | null>(null)
+  const [reminding, setReminding] = useState(false)
 
   const [year, month, day] = selected.split('-').map(Number)
   const days = monthItems(state, year, month)
@@ -57,6 +59,11 @@ export function Calendar({
 
   return (
     <div className="space-y-3">
+      <button type="button" className={`${quietButton} w-full`} onClick={() => setReminding(true)}>
+        <Bell size={14} /> {t('Phone reminders')}
+      </button>
+      {reminding && <RemindersSheet state={state} onClose={() => setReminding(false)} />}
+
       <div className="flex items-center justify-between">
         <button type="button" aria-label={t('Previous month')} onClick={() => step(-1)} className={quietButton}>
           <ChevronLeft size={18} />

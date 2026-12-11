@@ -9,6 +9,7 @@ import { t } from '../lib/i18n'
 import { formatPeso } from '../lib/money'
 import type { State } from '../lib/types'
 import { SectionTitle, Sheet, card, primaryButton, quietButton } from './ui'
+import { useFeedback } from './feedback'
 
 export function BackupPanel({
   state,
@@ -19,14 +20,22 @@ export function BackupPanel({
   state: State
   today: string
   onRestore: (state: State) => void
-  notify: (message: string) => void
+  notify: (message: string, tone?: 'done' | 'warn') => void
 }) {
   const input = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<State | null>(null)
 
+  const { ask } = useFeedback()
+
   function save(content: string, type: string, name: string) {
-    download(content, type, name)
-    notify(t('File downloaded'))
+    ask({
+      title: t('Download this file?'),
+      detail: name,
+      onYes: () => {
+        download(content, type, name)
+        notify(t('File downloaded'))
+      },
+    })
   }
 
   async function pick(e: ChangeEvent<HTMLInputElement>) {
@@ -36,9 +45,9 @@ export function BackupPanel({
     try {
       const restored = file.size <= 2_000_000 ? parseBackup(await file.text()) : null
       if (restored) setPending(restored)
-      else notify(t("That isn't a Gahin backup file — nothing changed"))
+      else notify(t("That isn't a Gahin backup file — nothing changed"), 'warn')
     } catch {
-      notify(t("Couldn't read that file — nothing changed"))
+      notify(t("Couldn't read that file — nothing changed"), 'warn')
     }
   }
 

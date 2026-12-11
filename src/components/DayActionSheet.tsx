@@ -7,6 +7,7 @@ import { formatPeso } from '../lib/money'
 import { WALLET_NAMES } from '../lib/types'
 import type { Centavos, State, WalletId } from '../lib/types'
 import { Field, MoneyInput, Sheet, WalletSelect, primaryButton } from './ui'
+import { useFeedback } from './feedback'
 
 /** Confirms setting money aside for, or paying, one bill, goal or debt on the calendar. */
 export function DayActionSheet({
@@ -39,17 +40,25 @@ export function DayActionSheet({
   const free = mode === 'fund' ? available(state, walletId) : state.balances[walletId]
   const most = mode === 'fund' ? needed : (debt?.balance ?? Infinity)
 
+  const { ask } = useFeedback()
+
   return (
     <Sheet title={t(mode === 'fund' ? 'Set money aside' : 'Pay')} onClose={onClose}>
       <form
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault()
-          if (mode === 'fund') dispatch({ type: 'fund', id: item.id, from: walletId, amount, today })
-          else if (debt) dispatch({ type: 'payDebt', id: debt.id, amount, walletId, today })
-          else dispatch({ type: 'expense', amount, walletId, bucketId: item.id, label: item.name, today })
-          notify(t('Saved {amount}', { amount: formatPeso(amount) }))
-          onClose()
+          ask({
+            title: mode === 'fund' ? t('Set this money aside?') : t('Pay this?'),
+            detail: `${item.name} · ${formatPeso(amount)} · ${WALLET_NAMES[walletId]}`,
+            onYes: () => {
+              if (mode === 'fund') dispatch({ type: 'fund', id: item.id, from: walletId, amount, today })
+              else if (debt) dispatch({ type: 'payDebt', id: debt.id, amount, walletId, today })
+              else dispatch({ type: 'expense', amount, walletId, bucketId: item.id, label: item.name, today })
+              notify(t('Saved {amount}', { amount: formatPeso(amount) }))
+              onClose()
+            },
+          })
         }}
       >
         <p className="text-sm font-semibold">{item.name}</p>

@@ -7,6 +7,7 @@ import { WALLET_IDS, WALLET_NAMES } from '../lib/types'
 import type { Lang, State } from '../lib/types'
 import { Envelope } from './Envelope'
 import { MoneyInput, Segmented, card, primaryButton, quietButton } from './ui'
+import { WalletIcon } from './WalletIcon'
 
 const after = (seconds: number) => ({ '--delay': `${seconds}s` }) as CSSProperties
 
@@ -55,12 +56,7 @@ export function Welcome({
           {WALLET_IDS.map((id) => (
             <div key={id} className="grid grid-cols-[6.5rem_1fr] items-center gap-3">
               <span className="flex items-center gap-2 text-sm font-medium">
-                <span
-                  aria-hidden
-                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line bg-paper font-display text-xs font-bold text-primary"
-                >
-                  {WALLET_NAMES[id][0]}
-                </span>
+                <WalletIcon id={id} className="h-7 w-7" />
                 {WALLET_NAMES[id]}
               </span>
               <MoneyInput

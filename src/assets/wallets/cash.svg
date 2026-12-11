@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+  <rect width="192" height="192" fill="#f3eee2"/>
+  <!-- a back note, then the front one -->
+  <rect x="30" y="44" width="142" height="82" rx="8" fill="#8fbf8a" stroke="#2f6b3a" stroke-width="4" transform="rotate(-8 101 85)"/>
+  <rect x="22" y="62" width="148" height="86" rx="8" fill="#b9dcae" stroke="#2f6b3a" stroke-width="5"/>
+  <rect x="34" y="74" width="124" height="62" rx="4" fill="none" stroke="#2f6b3a" stroke-width="3"/>
+  <circle cx="96" cy="105" r="26" fill="#f3eee2" stroke="#2f6b3a" stroke-width="3"/>
+  <!-- peso sign drawn as paths so it does not depend on a font -->
+  <g fill="none" stroke="#2f6b3a" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M88 122V89h9a10 10 0 0 1 0 20h-9"/>
+    <path d="M81 96h31M81 103h31" stroke-width="3.5"/>
+  </g>
+</svg>

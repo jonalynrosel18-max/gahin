@@ -4,13 +4,16 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
+import { FeedbackProvider } from './components/feedback'
 import { Splash } from './components/Splash'
 import './index.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
-      <App />
+      <FeedbackProvider>
+        <App />
+      </FeedbackProvider>
       <Splash />
     </ErrorBoundary>
   </StrictMode>,

@@ -129,6 +129,15 @@ export interface Transfer {
   done: boolean
 }
 
+/** What a hand-logged entry changed besides wallet balances, so it can be taken back. */
+export interface EntryUndo {
+  /** Taken from the bucket's saved and spent money, and months its due date moved on. */
+  bucket?: { id: string; saved: Centavos; spent: Centavos; months: number }
+  /** Taken from the weekly wants envelope, and which week that was. */
+  wants?: Centavos
+  week?: string | null
+}
+
 export interface Entry {
   id: string
   date: string
@@ -142,6 +151,8 @@ export interface Entry {
   adjust?: boolean
   /** Marks income that is savings interest. */
   interest?: boolean
+  /** Only on entries the user logged by hand; those can be edited and deleted. */
+  undo?: EntryUndo
 }
 
 export interface State {

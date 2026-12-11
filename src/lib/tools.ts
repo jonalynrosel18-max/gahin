@@ -138,6 +138,32 @@ export function projectYear(s: State, year: number) {
   })
 }
 
+// ---------- daily spending ----------
+
+const isSpending = (e: Entry) => e.kind === 'expense' && !e.adjust
+
+/** Expenses grouped by day, newest day first. */
+export function dayLog(entries: Entry[]) {
+  const days = new Map<string, Entry[]>()
+  for (const e of entries.filter(isSpending)) days.set(e.date, [...(days.get(e.date) ?? []), e])
+  return [...days]
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([date, list]) => ({ date, entries: list, total: list.reduce((n, e) => n + e.amount, 0) }))
+}
+
+/** Today's expenses against a limit that holds still while the day's money is spent. */
+export function todaySpending(s: State, today: string) {
+  const entries = s.entries.filter((e) => isSpending(e) && e.date === today)
+  const total = entries.reduce((n, e) => n + e.amount, 0)
+  // Bucket and wants money was set aside already; bills the app records itself are not daily spending.
+  const fromSafe = entries.reduce(
+    (n, e) => n + (e.undo ? Math.max(0, e.amount - (e.undo.bucket?.saved ?? 0) - (e.undo.wants ?? 0)) : 0),
+    0,
+  )
+  const limit = dailyBudget(s, today, safeToSpend(s) + fromSafe).perDay
+  return { entries, total, fromSafe, limit, left: limit - fromSafe }
+}
+
 // ---------- spending analytics ----------
 
 const spentOn = (e: Entry): Spend =>

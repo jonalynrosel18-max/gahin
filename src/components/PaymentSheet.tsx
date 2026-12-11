@@ -4,8 +4,10 @@ import { owedOn } from '../lib/clients'
 import { formatStamp } from '../lib/dates'
 import { t } from '../lib/i18n'
 import { formatPeso } from '../lib/money'
+import { WALLET_NAMES } from '../lib/types'
 import type { Centavos, Project, WalletId } from '../lib/types'
 import { Field, MoneyInput, Sheet, WalletSelect, inputClass, primaryButton } from './ui'
+import { useFeedback } from './feedback'
 
 export function PaymentSheet({
   project,
@@ -31,16 +33,24 @@ export function PaymentSheet({
     return () => clearInterval(timer)
   }, [])
 
+  const { ask } = useFeedback()
+
   return (
     <Sheet title={t('Log payment')} onClose={onClose}>
       <form
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault()
-          // Stamped at the moment of confirming, not when the sheet opened.
-          dispatch({ type: 'logPayment', id: project.id, amount, walletId, note, now: new Date().toISOString(), today })
-          notify(t('Saved {amount}', { amount: formatPeso(amount) }))
-          onClose()
+          ask({
+            title: t('Log this payment?'),
+            detail: `${project.client} · ${formatPeso(amount)} · ${WALLET_NAMES[walletId]}`,
+            onYes: () => {
+              // Stamped at the moment of confirming, not when the sheet opened.
+              dispatch({ type: 'logPayment', id: project.id, amount, walletId, note, now: new Date().toISOString(), today })
+              notify(t('Saved {amount}', { amount: formatPeso(amount) }))
+              onClose()
+            },
+          })
         }}
       >
         <p className="text-sm font-semibold">

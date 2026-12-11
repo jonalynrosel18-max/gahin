@@ -5,6 +5,7 @@ import { formatPeso } from '../lib/money'
 import { WALLET_NAMES } from '../lib/types'
 import type { Bucket, Centavos, State, WalletId } from '../lib/types'
 import { Field, MoneyInput, Sheet, WalletSelect, primaryButton } from './ui'
+import { useFeedback } from './feedback'
 
 export function PayCardSheet({
   bucket,
@@ -25,15 +26,23 @@ export function PayCardSheet({
   const [walletId, setWallet] = useState<WalletId>(bucket.walletId)
   const short = amount > state.balances[walletId]
 
+  const { ask } = useFeedback()
+
   return (
     <Sheet title={t('Pay card')} onClose={onClose}>
       <form
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault()
-          dispatch({ type: 'expense', amount, walletId, bucketId: bucket.id, label: t('Card / BNPL payment'), today })
-          notify(t('{amount} paid', { amount: formatPeso(amount) }))
-          onClose()
+          ask({
+            title: t('Pay this?'),
+            detail: `${bucket.name} · ${formatPeso(amount)} · ${WALLET_NAMES[walletId]}`,
+            onYes: () => {
+              dispatch({ type: 'expense', amount, walletId, bucketId: bucket.id, label: t('Card / BNPL payment'), today })
+              notify(t('{amount} paid', { amount: formatPeso(amount) }))
+              onClose()
+            },
+          })
         }}
       >
         <Field label={t('Amount')}>

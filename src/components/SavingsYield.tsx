@@ -6,6 +6,8 @@ import { interestEarned, interestEstimate, interestOnBuckets } from '../lib/tool
 import { WALLET_IDS, WALLET_NAMES } from '../lib/types'
 import type { Centavos, State, WalletId } from '../lib/types'
 import { Field, MoneyInput, SectionTitle, Sheet, WalletSelect, card, primaryButton, quietButton } from './ui'
+import { Draft } from './Draft'
+import { useFeedback } from './feedback'
 
 export function SavingsYield({
   state,
@@ -22,6 +24,7 @@ export function SavingsYield({
   const [walletId, setWallet] = useState<WalletId>('seabank')
   const [amount, setAmount] = useState<Centavos>(0)
   const year = today.slice(0, 4)
+  const { ask } = useFeedback()
 
   return (
     <section className="space-y-2">
@@ -39,18 +42,25 @@ export function SavingsYield({
               </p>
             </div>
             <label className="flex shrink-0 items-center gap-1 text-sm text-muted">
-              <input
-                aria-label={t('Yearly interest rate for {wallet}', { wallet: WALLET_NAMES[id] })}
-                type="number"
-                inputMode="decimal"
-                min={0}
-                max={100}
-                step="0.1"
-                className="h-9 w-16 rounded-lg border border-line bg-card px-2 text-right text-ink"
-                value={state.apy[id] ?? ''}
-                placeholder="0"
-                onChange={(e) => dispatch({ type: 'setApy', walletId: id, rate: Number(e.target.value) })}
-              />
+              <Draft
+                value={state.apy[id] ?? 0}
+                onSave={(rate) => dispatch({ type: 'setApy', walletId: id, rate })}
+              >
+                {(rate, setRate) => (
+                  <input
+                    aria-label={t('Yearly interest rate for {wallet}', { wallet: WALLET_NAMES[id] })}
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    max={100}
+                    step="0.1"
+                    className="h-9 w-16 rounded-lg border border-line bg-card px-2 text-right text-ink"
+                    value={rate || ''}
+                    placeholder="0"
+                    onChange={(e) => setRate(Number(e.target.value))}
+                  />
+                )}
+              </Draft>
               %
             </label>
           </li>
@@ -74,10 +84,16 @@ export function SavingsYield({
             className="space-y-3"
             onSubmit={(e) => {
               e.preventDefault()
-              dispatch({ type: 'income', amount, walletId, label: t('Interest'), interest: true, today })
-              notify(t('Saved {amount}', { amount: formatPeso(amount) }))
-              setAmount(0)
-              setLogging(false)
+              ask({
+                title: t('Log this interest?'),
+                detail: `${formatPeso(amount)} · ${WALLET_NAMES[walletId]}`,
+                onYes: () => {
+                  dispatch({ type: 'income', amount, walletId, label: t('Interest'), interest: true, today })
+                  notify(t('Saved {amount}', { amount: formatPeso(amount) }))
+                  setAmount(0)
+                  setLogging(false)
+                },
+              })
             }}
           >
             <WalletSelect label={t('Into wallet')} value={walletId} onChange={setWallet} />

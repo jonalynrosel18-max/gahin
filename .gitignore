@@ -7,3 +7,4 @@ dist
 gahin-backup-*.json
 gahin-recovery-*.json
 *.csv
+marketing/

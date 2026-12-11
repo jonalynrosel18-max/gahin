@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { byDue } from '../lib/budget'
 import type { Action } from '../lib/budget'
+import { formatDay } from '../lib/dates'
 import { formatPeso } from '../lib/money'
 import { parseSms } from '../lib/sms'
 import { percentOf } from '../lib/tools'
@@ -10,6 +11,7 @@ import { safeToSpend } from '../lib/budget'
 import { WALLET_NAMES } from '../lib/types'
 import type { Bucket, Centavos, Entry, State, WalletId } from '../lib/types'
 import { Field, MoneyInput, Peso, Segmented, Sheet, WalletSelect, inputClass, primaryButton } from './ui'
+import { useFeedback } from './feedback'
 
 const SAMPLE = 'You have paid PHP 1,450.00 to MERALCO via GCash'
 
@@ -47,6 +49,9 @@ export function QuickLogSheet({
   const [toWalletId, setToWallet] = useState<WalletId>('gotyme')
   const [bucketId, setBucket] = useState('')
   const [note, setNote] = useState('')
+  const [picked, setDate] = useState(today)
+  // Something forgotten can be dated back, never forward.
+  const date = picked && picked < today ? picked : today
   const [sms, setSms] = useState('')
   const [smsStatus, setSmsStatus] = useState('')
 
@@ -83,14 +88,35 @@ export function QuickLogSheet({
         : ''
   const bucket = state.buckets.find((b) => b.id === bucketId)
 
+  const { ask } = useFeedback()
+
+  /** What the confirmation says is about to be saved. */
+  function summary() {
+    const money = formatPeso(amount)
+    if (isSwipe) return `${t('Card / BNPL swipe')} · ${money}`
+    if (kind === 'transfer') return `${money} · ${WALLET_NAMES[walletId]} → ${WALLET_NAMES[toWalletId]}`
+    const what =
+      kind === 'tithe'
+        ? t('Tithe')
+        : kind === 'income'
+          ? t('Income')
+          : (bucket?.name ?? (bucketId === 'wants' ? t('Wants') : t('Expense')))
+    return `${what} · ${money} · ${WALLET_NAMES[walletId]}`
+  }
+
   function submit(e: FormEvent) {
     e.preventDefault()
+    const when = date === today ? '' : ` · ${formatDay(date)}`
+    ask({ title: t('Save this entry?'), detail: summary() + when, onYes: save })
+  }
+
+  function save() {
     if (isSwipe) {
-      dispatch({ type: 'swipe', amount, label: note || t('Card / BNPL swipe'), today })
+      dispatch({ type: 'swipe', amount, label: note || t('Card / BNPL swipe'), today, date })
     } else if (kind === 'tithe') {
-      dispatch({ type: 'expense', amount, walletId, label: `${t('Tithe')} (10%)`, tithe: true, today })
-    } else if (kind === 'transfer') dispatch({ type: 'transfer', amount, from: walletId, to: toWalletId, today })
-    else if (kind === 'income') dispatch({ type: 'income', amount, walletId, label: note || t('Income'), today })
+      dispatch({ type: 'expense', amount, walletId, label: `${t('Tithe')} (10%)`, tithe: true, today: date })
+    } else if (kind === 'transfer') dispatch({ type: 'transfer', amount, from: walletId, to: toWalletId, today: date })
+    else if (kind === 'income') dispatch({ type: 'income', amount, walletId, label: note || t('Income'), today: date })
     else
       dispatch({
         type: 'expense',
@@ -99,7 +125,7 @@ export function QuickLogSheet({
         bucketId: bucket?.id,
         wants: bucketId === 'wants',
         label: note || bucket?.name || (bucketId === 'wants' ? t('Wants') : t('Expense')),
-        today,
+        today: date,
       })
     notify(t('Saved {amount}', { amount: formatPeso(amount) }))
     onClose()
@@ -206,6 +232,9 @@ export function QuickLogSheet({
             {error}
           </p>
         )}
+        <Field label={t('Date')}>
+          <input type="date" className={inputClass} max={today} value={picked} onChange={(e) => setDate(e.target.value)} />
+        </Field>
         <button type="submit" className={primaryButton} disabled={amount <= 0 || !!error}>
           {t('Save')}
         </button>

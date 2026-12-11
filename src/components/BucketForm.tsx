@@ -6,7 +6,8 @@ import type { Action, BucketInput } from '../lib/budget'
 import { MONTHS, cutoffsLeft, formatDay, perMonth } from '../lib/dates'
 import { formatPeso } from '../lib/money'
 import type { Bucket, Category, State, WalletId } from '../lib/types'
-import { ConfirmButton, Field, MoneyInput, Peso, Segmented, Sheet, WalletSelect, inputClass, primaryButton } from './ui'
+import { DangerButton, Field, MoneyInput, Peso, Segmented, Sheet, WalletSelect, inputClass, primaryButton } from './ui'
+import { useFeedback } from './feedback'
 
 export function BucketForm({
   bucket,
@@ -46,10 +47,19 @@ export function BucketForm({
   const preview = target > 0 && dayValid ? reducer(state, { type: 'saveBucket', input, today }) : null
   const next = preview?.buckets.find((b) => (bucket ? b.id === bucket.id : !state.buckets.some((o) => o.id === b.id)))
 
+  const { ask, notify } = useFeedback()
+
   function submit(e: FormEvent) {
     e.preventDefault()
-    dispatch({ type: 'saveBucket', input: { ...input, name: isCover ? input.name : name }, today })
-    onClose()
+    ask({
+      title: t('Save this bucket?'),
+      detail: `${isCover ? input.name : name} · ${formatPeso(target)}`,
+      onYes: () => {
+        dispatch({ type: 'saveBucket', input: { ...input, name: isCover ? input.name : name }, today })
+        notify(t('Bucket saved'))
+        onClose()
+      },
+    })
   }
 
   return (
@@ -151,13 +161,21 @@ export function BucketForm({
           {t('Save bucket')}
         </button>
         {bucket && (
-          <ConfirmButton
+          <DangerButton
             label={t('Delete bucket')}
-            confirm={t('Tap again to delete (money returns to Safe to Spend)')}
-            onConfirm={() => {
-              dispatch({ type: 'deleteBucket', id: bucket.id })
-              onClose()
-            }}
+            onClick={() =>
+              ask({
+                title: t('Delete {name}?', { name: bucket.name }),
+                detail: t('Money saved in it returns to Safe to Spend.'),
+                yes: t('Delete'),
+                danger: true,
+                onYes: () => {
+                  dispatch({ type: 'deleteBucket', id: bucket.id })
+                  notify(t('Bucket deleted'))
+                  onClose()
+                },
+              })
+            }
           />
         )}
       </form>

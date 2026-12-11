@@ -1,13 +1,13 @@
 import { Plus, X } from 'lucide-react'
 import type { Action } from '../lib/budget'
-import { t } from '../lib/i18n'
+import { setLang, t } from '../lib/i18n'
 import { newId } from '../lib/budget'
 import { emptyState, seedState } from '../lib/seed'
 import type { Income, Settings, State } from '../lib/types'
 import { BackupPanel } from './BackupPanel'
 import { PayScheduleFields } from './PayScheduleFields'
 import {
-  ConfirmButton,
+  DangerButton,
   Field,
   MoneyInput,
   Segmented,
@@ -18,6 +18,8 @@ import {
   inputClass,
   quietButton,
 } from './ui'
+import { Draft } from './Draft'
+import { useFeedback } from './feedback'
 
 export function SettingsSheet({
   state,
@@ -35,9 +37,18 @@ export function SettingsSheet({
   onClose: () => void
 }) {
   const { settings } = state
-  const set = (patch: Partial<Settings>) => dispatch({ type: 'setSettings', patch })
-  const setIncome = (id: string, patch: Partial<Income>) =>
-    set({ incomes: settings.incomes.map((i) => (i.id === id ? { ...i, ...patch } : i)) })
+  const { ask } = useFeedback()
+  const apply = (patch: Partial<Settings>) => dispatch({ type: 'setSettings', patch })
+  /** Preferences are easy to change back, so they save at once and only report. */
+  const set = (patch: Partial<Settings>) => {
+    apply(patch)
+    // The message must already be in the newly chosen language.
+    if (patch.lang) setLang(patch.lang)
+    notify(t('Setting saved'))
+  }
+  const incomesWith = (id: string, patch: Partial<Income>) => ({
+    incomes: settings.incomes.map((i) => (i.id === id ? { ...i, ...patch } : i)),
+  })
 
   const check = (label: string, checked: boolean, onChange: (value: boolean) => void) => (
     <label className="flex cursor-pointer items-center justify-between gap-3 text-sm">
@@ -102,34 +113,55 @@ export function SettingsSheet({
             {settings.incomes.map((i) => (
               <div key={i.id} className="space-y-2 border-b border-line pb-3">
                 <div className="flex gap-2">
-                  <input
-                    aria-label={t('Income name')}
-                    className={inputClass}
+                  <Draft
                     value={i.name}
-                    maxLength={30}
-                    onChange={(e) => setIncome(i.id, { name: e.target.value })}
-                  />
+                    onSave={(name) => apply(incomesWith(i.id, { name }))}
+                    className="flex-1"
+                  >
+                    {(name, setName) => (
+                      <input
+                        aria-label={t('Income name')}
+                        className={inputClass}
+                        value={name}
+                        maxLength={30}
+                        onChange={(e) => setName(e.target.value)}
+                      />
+                    )}
+                  </Draft>
                   <button
                     type="button"
                     aria-label={t('Remove {name}', { name: i.name })}
                     className="shrink-0 px-1 text-muted"
-                    onClick={() => set({ incomes: settings.incomes.filter((x) => x.id !== i.id) })}
+                    onClick={() =>
+                      ask({
+                        title: t('Remove {name}?', { name: i.name }),
+                        yes: t('Remove'),
+                        danger: true,
+                        onYes: () => {
+                          apply({ incomes: settings.incomes.filter((x) => x.id !== i.id) })
+                          notify(t('Income removed'))
+                        },
+                      })
+                    }
                   >
                     <X size={18} />
                   </button>
                 </div>
                 <div className="flex gap-2">
-                  <MoneyInput
-                    label={t('Amount for {name}', { name: i.name })}
+                  <Draft
                     value={i.amount}
-                    onChange={(amount) => setIncome(i.id, { amount })}
+                    onSave={(amount) => apply(incomesWith(i.id, { amount }))}
                     className="flex-1"
-                  />
+                  >
+                    {(amount, setAmount) => (
+                      <MoneyInput label={t('Amount for {name}', { name: i.name })} value={amount} onChange={setAmount} />
+                    )}
+                  </Draft>
                   <select
                     aria-label={t('Day of month for {name}', { name: i.name })}
                     className={`${inputClass} !w-28`}
                     value={i.day}
-                    onChange={(e) => setIncome(i.id, { day: Number(e.target.value) })}
+                    onChange={(e) => set(incomesWith(i.id, { day: Number(e.target.value) }))}
                   >
                     {Array.from({ length: 31 }, (_, d) => d + 1).map((d) => (
                       <option key={d} value={d}>
@@ -159,39 +191,54 @@ export function SettingsSheet({
           <SectionTitle>{t('Guilt-free wants')}</SectionTitle>
           <div className={`${card} p-4`}>
             <Field label={t('Weekly cap (0 turns it off)')}>
-              <MoneyInput
-                label={t('Weekly cap (0 turns it off)')}
+              <Draft
                 value={state.wants.cap}
-                onChange={(cap) => dispatch({ type: 'setWantsCap', cap })}
-              />
+                onSave={(cap) => dispatch({ type: 'setWantsCap', cap })}
+              >
+                {(cap, setCap) => <MoneyInput label={t('Weekly cap (0 turns it off)')} value={cap} onChange={setCap} />}
+              </Draft>
             </Field>
           </div>
         </section>
 
         <BackupPanel state={state} today={today} onRestore={onReplace} notify={notify} />
 
-        <ConfirmButton
+        <DangerButton
           label={t('Erase everything and start empty')}
-          confirm={t('Tap again to erase everything')}
-          onConfirm={() => {
-            const empty = emptyState()
-            const { lang, theme, hideAmounts, hideOnLaunch } = settings
-            onReplace({ ...empty, settings: { ...empty.settings, lang, theme, hideAmounts, hideOnLaunch } })
-            onClose()
-            notify(t('Everything erased. Set your balances in Wallets.'))
-          }}
+          onClick={() =>
+            ask({
+              title: t('Erase everything?'),
+              detail: t('All balances, buckets, debts and clients are deleted. This cannot be undone.'),
+              yes: t('Erase'),
+              danger: true,
+              onYes: () => {
+                const empty = emptyState()
+                const { lang, theme, hideAmounts, hideOnLaunch } = settings
+                onReplace({ ...empty, settings: { ...empty.settings, lang, theme, hideAmounts, hideOnLaunch } })
+                onClose()
+                notify(t('Everything erased. Set your balances in Wallets.'))
+              },
+            })
+          }
         />
-        <ConfirmButton
+        <DangerButton
           label={t('Reset Demo Data')}
-          confirm={t('Tap again to replace everything')}
-          onConfirm={() => {
-            const demo = seedState(today)
-            // Keep how the app looks; replace the money.
-            const { lang, theme, hideAmounts, hideOnLaunch } = settings
-            onReplace({ ...demo, settings: { ...demo.settings, lang, theme, hideAmounts, hideOnLaunch } })
-            onClose()
-            notify(t('Demo data restored'))
-          }}
+          onClick={() =>
+            ask({
+              title: t('Reset Demo Data') + '?',
+              detail: t('This replaces everything currently in the app.'),
+              yes: t('Replace'),
+              danger: true,
+              onYes: () => {
+                const demo = seedState(today)
+                // Keep how the app looks; replace the money.
+                const { lang, theme, hideAmounts, hideOnLaunch } = settings
+                onReplace({ ...demo, settings: { ...demo.settings, lang, theme, hideAmounts, hideOnLaunch } })
+                onClose()
+                notify(t('Demo data restored'))
+              },
+            })
+          }
         />
         <p className="text-xs text-muted">{t('Your data stays in this browser only. Nothing is sent anywhere.')}</p>
       </div>

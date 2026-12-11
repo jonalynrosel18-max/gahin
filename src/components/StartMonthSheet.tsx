@@ -7,6 +7,7 @@ import { formatPeso } from '../lib/money'
 import { monthPlan } from '../lib/tools'
 import type { State } from '../lib/types'
 import { Segmented, Sheet, card, primaryButton } from './ui'
+import { useFeedback } from './feedback'
 
 export function StartMonthSheet({
   state,
@@ -33,6 +34,8 @@ export function StartMonthSheet({
   const released = state.buckets
     .filter((b) => b.category === 'bill' && items.some((i) => i.id === b.id))
     .reduce((n, b) => n + b.saved, 0)
+
+  const { ask } = useFeedback()
 
   return (
     <Sheet title={t('Start Next Month')} onClose={onClose}>
@@ -75,9 +78,16 @@ export function StartMonthSheet({
           className={primaryButton}
           disabled={items.length === 0}
           onClick={() => {
-            dispatch({ type: 'startMonth', month: target.month, year: target.year })
-            notify(t('Started {month}', { month: `${MONTHS[target.month - 1]} ${target.year}` }))
-            onClose()
+            const month = `${MONTHS[target.month - 1]} ${target.year}`
+            ask({
+              title: t('Start {month}', { month }) + '?',
+              detail: t('Unpaid bills and debts move to that month.'),
+              onYes: () => {
+                dispatch({ type: 'startMonth', month: target.month, year: target.year })
+                notify(t('Started {month}', { month }))
+                onClose()
+              },
+            })
           }}
         >
           {t('Start {month}', { month: MONTHS[target.month - 1] })}

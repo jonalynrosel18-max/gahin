@@ -5,7 +5,8 @@ import { paidOn } from '../lib/clients'
 import { t } from '../lib/i18n'
 import { formatPeso } from '../lib/money'
 import type { Centavos, Project, WalletId } from '../lib/types'
-import { ConfirmButton, Field, MoneyInput, Sheet, WalletSelect, inputClass, primaryButton } from './ui'
+import { DangerButton, Field, MoneyInput, Sheet, WalletSelect, inputClass, primaryButton } from './ui'
+import { useFeedback } from './feedback'
 
 export function ProjectForm({
   project,
@@ -32,17 +33,25 @@ export function ProjectForm({
   const error = fee > 0 && paid > fee ? t('The fee cannot be less than {amount} already paid.', { amount: formatPeso(paid) }) : ''
   const valid = client.trim() && name.trim() && fee > 0 && due && !error
 
+  const { ask } = useFeedback()
+
   function submit(e: FormEvent) {
     e.preventDefault()
-    dispatch({
-      type: 'saveProject',
-      input: { id: project?.id, client, name, fee, walletId, due },
-      downpayment: { amount: down, credit },
-      now: new Date().toISOString(),
-      today,
+    ask({
+      title: t('Save this project?'),
+      detail: `${client} · ${name} · ${formatPeso(fee)}`,
+      onYes: () => {
+        dispatch({
+          type: 'saveProject',
+          input: { id: project?.id, client, name, fee, walletId, due },
+          downpayment: { amount: down, credit },
+          now: new Date().toISOString(),
+          today,
+        })
+        notify(t('Project saved'))
+        onClose()
+      },
     })
-    notify(t('Project saved'))
-    onClose()
   }
 
   return (
@@ -90,13 +99,21 @@ export function ProjectForm({
         </button>
         {project && (
           <>
-            <ConfirmButton
+            <DangerButton
               label={t('Delete project')}
-              confirm={t('Tap again to delete')}
-              onConfirm={() => {
-                dispatch({ type: 'deleteProject', id: project.id })
-                onClose()
-              }}
+              onClick={() =>
+                ask({
+                  title: t('Delete {name}?', { name: project.name }),
+                  detail: t('Money already received stays in your wallets and activity.'),
+                  yes: t('Delete'),
+                  danger: true,
+                  onYes: () => {
+                    dispatch({ type: 'deleteProject', id: project.id })
+                    notify(t('Project deleted'))
+                    onClose()
+                  },
+                })
+              }
             />
             <p className="text-xs text-muted">{t('Money already received stays in your wallets and activity.')}</p>
           </>

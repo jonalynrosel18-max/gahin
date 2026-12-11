@@ -8,13 +8,15 @@ import { formatDay } from '../lib/dates'
 import { formatPeso } from '../lib/money'
 import { WALLET_NAMES } from '../lib/types'
 import type { Centavos, Debt, State, WalletId } from '../lib/types'
-import { ConfirmButton, Field, MoneyInput, Peso, Sheet, WalletSelect, card, inputClass, primaryButton, quietButton } from './ui'
+import { DangerButton, Field, MoneyInput, Peso, Sheet, WalletSelect, card, inputClass, primaryButton, quietButton } from './ui'
+import { useFeedback } from './feedback'
 
 type Props = { state: State; today: string; dispatch: (action: Action) => void }
 
 export function DebtList({ state, today, dispatch, onChooseRollover }: Props & { onChooseRollover: () => void }) {
   const [paying, setPaying] = useState<Debt | null>(null)
   const [editing, setEditing] = useState<Debt | 'new' | null>(null)
+  const { ask, notify } = useFeedback()
   // Snowball order: smallest balance first, paid-off ones last.
   const debts = [...state.debts].sort((a, b) => (a.balance || Infinity) - (b.balance || Infinity))
   const owed = debts.reduce((n, d) => n + d.balance, 0)
@@ -64,7 +66,18 @@ export function DebtList({ state, today, dispatch, onChooseRollover }: Props & {
                 </button>
               </>
             ) : (
-              <button type="button" className={quietButton} onClick={() => dispatch({ type: 'deleteDebt', id: d.id })}>
+              <button type="button" className={quietButton} onClick={() =>
+                  ask({
+                    title: t('Remove {name}?', { name: d.name }),
+                    yes: t('Remove'),
+                    danger: true,
+                    onYes: () => {
+                      dispatch({ type: 'deleteDebt', id: d.id })
+                      notify(t('Debt removed'))
+                    },
+                  })
+                }
+              >
                 {t('Remove')}
               </button>
             )}
@@ -91,6 +104,7 @@ export function DebtList({ state, today, dispatch, onChooseRollover }: Props & {
 function PayDebt({ debt, state, today, dispatch, onClose }: Props & { debt: Debt; onClose: () => void }) {
   const [amount, setAmount] = useState<Centavos>(Math.min(debt.installment - debt.paid, debt.balance))
   const [walletId, setWallet] = useState<WalletId>(debt.walletId)
+  const { ask, notify } = useFeedback()
   const error =
     amount > debt.balance
       ? t('You only owe {amount}.', { amount: formatPeso(debt.balance) })
@@ -104,8 +118,15 @@ function PayDebt({ debt, state, today, dispatch, onClose }: Props & { debt: Debt
         className="space-y-3"
         onSubmit={(e) => {
           e.preventDefault()
-          dispatch({ type: 'payDebt', id: debt.id, amount, walletId, today })
-          onClose()
+          ask({
+            title: t('Pay this?'),
+            detail: `${debt.name} · ${formatPeso(amount)} · ${WALLET_NAMES[walletId]}`,
+            onYes: () => {
+              dispatch({ type: 'payDebt', id: debt.id, amount, walletId, today })
+              notify(t('{amount} paid', { amount: formatPeso(amount) }))
+              onClose()
+            },
+          })
         }}
       >
         <Field label={t('Amount')}>
@@ -134,10 +155,19 @@ function DebtForm({ debt, today, dispatch, onClose }: Omit<Props, 'state'> & { d
   const day = Number(dueDay)
   const valid = name.trim() && balance > 0 && installment > 0 && day >= 1 && day <= 31
 
+  const { ask, notify } = useFeedback()
+
   function submit(e: FormEvent) {
     e.preventDefault()
-    dispatch({ type: 'saveDebt', input: { id: debt?.id, name, balance, installment, walletId, dueDay: day }, today })
-    onClose()
+    ask({
+      title: t('Save this debt?'),
+      detail: `${name} · ${formatPeso(balance)}`,
+      onYes: () => {
+        dispatch({ type: 'saveDebt', input: { id: debt?.id, name, balance, installment, walletId, dueDay: day }, today })
+        notify(t('Debt saved'))
+        onClose()
+      },
+    })
   }
 
   return (
@@ -165,13 +195,20 @@ function DebtForm({ debt, today, dispatch, onClose }: Omit<Props, 'state'> & { d
           {t('Save debt')}
         </button>
         {debt && (
-          <ConfirmButton
+          <DangerButton
             label={t('Delete')}
-            confirm={t('Tap again to delete')}
-            onConfirm={() => {
-              dispatch({ type: 'deleteDebt', id: debt.id })
-              onClose()
-            }}
+            onClick={() =>
+              ask({
+                title: t('Delete {name}?', { name: debt.name }),
+                yes: t('Delete'),
+                danger: true,
+                onYes: () => {
+                  dispatch({ type: 'deleteDebt', id: debt.id })
+                  notify(t('Debt removed'))
+                  onClose()
+                },
+              })
+            }
           />
         )}
       </form>

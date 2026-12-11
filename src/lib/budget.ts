@@ -10,6 +10,7 @@ import type {
   Centavos,
   Debt,
   Entry,
+  EntryUndo,
   Payment,
   Project,
   Settings,
@@ -142,7 +143,17 @@ export type Action =
   | { type: 'payDebt'; id: string; amount: Centavos; walletId: WalletId; today: string }
   | { type: 'rollover'; id: string; to: { kind: 'debt' | 'bucket'; id: string } | { kind: 'free' } }
   | { type: 'bonus'; amount: Centavos; walletId: WalletId; tithe: boolean; plan: 'debts' | 'goals'; today: string }
-  | { type: 'swipe'; amount: Centavos; label: string; today: string }
+  | { type: 'swipe'; amount: Centavos; label: string; today: string; date?: string }
+  | { type: 'deleteEntry'; id: string }
+  | {
+      type: 'editEntry'
+      id: string
+      amount: Centavos
+      walletId: WalletId
+      toWalletId?: WalletId
+      label: string
+      date: string
+    }
   | { type: 'startMonth'; month: number; year: number }
   | { type: 'setSettings'; patch: Partial<Settings> }
   | { type: 'setBalance'; walletId: WalletId; amount: Centavos; today: string }
@@ -385,7 +396,7 @@ export function reducer(s: State, a: Action): State {
       return {
         ...s,
         buckets: old ? s.buckets.map((b) => (b.id === old.id ? cover : b)) : [...s.buckets, cover],
-        entries: log(s, { date: a.today, kind: 'swipe', amount: a.amount, walletId: cover.walletId, label: a.label }),
+        entries: log(s, { date: a.date ?? a.today, kind: 'swipe', amount: a.amount, walletId: cover.walletId, label: a.label, undo: {} }),
       }
     }
 
@@ -509,6 +520,7 @@ export function reducer(s: State, a: Action): State {
       if (!validAmount(a.amount) || a.amount > s.balances[a.walletId]) return s
       const bucket = s.buckets.find((b) => b.id === a.bucketId)
       let buckets = s.buckets
+      const undo: EntryUndo = {}
       if (bucket) {
         const saved = bucket.saved - Math.min(a.amount, bucket.saved)
         const spent = bucket.spent + a.amount
@@ -525,14 +537,23 @@ export function reducer(s: State, a: Action): State {
               ? { ...bucket, saved, spent: 0, dueYear: bucket.dueYear + 1 }
               : { ...bucket, saved, spent }
         buckets = s.buckets.map((b) => (b.id === bucket.id ? next : b))
+        undo.bucket = {
+          id: bucket.id,
+          saved: bucket.saved - next.saved,
+          spent: bucket.spent - next.spent,
+          months: (next.dueYear - bucket.dueYear) * 12 + next.dueMonth - bucket.dueMonth,
+        }
       }
+      // A want from before this week began was never part of this week's envelope.
+      const taken = a.wants && a.today >= (s.wants.resetOn ?? '') ? Math.min(a.amount, s.wants.left) : 0
+      if (a.wants) Object.assign(undo, { wants: taken, week: s.wants.resetOn })
       const category: Spend = a.tithe ? 'tithe' : a.wants ? 'wants' : bucket ? SPENT_ON[bucket.category] : 'other'
       return {
         ...s,
         buckets,
-        wants: a.wants ? { ...s.wants, left: s.wants.left - Math.min(a.amount, s.wants.left) } : s.wants,
+        wants: taken ? { ...s.wants, left: s.wants.left - taken } : s.wants,
         balances: adjust(s.balances, a.walletId, -a.amount),
-        entries: log(s, { date: a.today, kind: 'expense', amount: a.amount, walletId: a.walletId, label: a.label, category }),
+        entries: log(s, { date: a.today, kind: 'expense', amount: a.amount, walletId: a.walletId, label: a.label, category, undo }),
       }
     }
 
@@ -548,6 +569,7 @@ export function reducer(s: State, a: Action): State {
           walletId: a.walletId,
           label: a.label,
           ...(a.interest && { interest: true }),
+          undo: {},
         }),
       }
 
@@ -563,9 +585,99 @@ export function reducer(s: State, a: Action): State {
           walletId: a.from,
           toWalletId: a.to,
           label: tr('Transfer'),
+          undo: {},
         }),
       }
+
+    case 'deleteEntry':
+      return removeEntry(s, a.id)
+
+    case 'editEntry':
+      return editEntry(s, a)
   }
+}
+
+/** Takes a hand-logged entry back out, or changes nothing if its money has already moved on. */
+function removeEntry(s: State, id: string): State {
+  const entry = s.entries.find((e) => e.id === id)
+  if (!entry?.undo) return s
+  const { kind, amount, walletId, toWalletId, undo } = entry
+  const next = { ...s, entries: s.entries.filter((e) => e.id !== id) }
+
+  if (kind === 'income') {
+    if (s.balances[walletId] < amount) return s
+    return { ...next, balances: adjust(s.balances, walletId, -amount) }
+  }
+  if (kind === 'transfer') {
+    if (!toWalletId || s.balances[toWalletId] < amount) return s
+    return { ...next, balances: adjust(adjust(s.balances, toWalletId, -amount), walletId, amount) }
+  }
+  if (kind === 'swipe') {
+    const cover = s.buckets.find((b) => b.category === 'cover')
+    if (!cover || cover.saved < amount) return s
+    const saved = cover.saved - amount
+    return { ...next, buckets: s.buckets.map((b) => (b.id === cover.id ? { ...b, saved, target: saved } : b)) }
+  }
+
+  const back = undo.bucket
+  const wants = undo.wants && undo.week === s.wants.resetOn ? undo.wants : 0
+  return {
+    ...next,
+    balances: adjust(s.balances, walletId, amount),
+    // Only this week's envelope can be refilled.
+    wants: wants ? { ...s.wants, left: Math.min(s.wants.cap, s.wants.left + wants) } : s.wants,
+    buckets: s.buckets.map((b) => {
+      if (b.id !== back?.id) return b
+      const saved = b.saved + back.saved
+      const months = b.dueYear * 12 + b.dueMonth - 1 - back.months
+      return {
+        ...b,
+        saved,
+        spent: Math.max(0, b.spent + back.spent),
+        dueYear: Math.floor(months / 12),
+        dueMonth: (months % 12) + 1,
+        ...(b.category === 'cover' && { target: saved }),
+      }
+    }),
+  }
+}
+
+/** Undoes the old entry and logs the corrected one in its place, or changes nothing. */
+function editEntry(s: State, a: Extract<Action, { type: 'editEntry' }>): State {
+  const old = s.entries.find((e) => e.id === a.id)
+  const base = removeEntry(s, a.id)
+  if (!old?.undo || base === s || !/^\d{4}-\d{2}-\d{2}$/.test(a.date)) return s
+  const { amount, walletId, label, date } = a
+  const redo: Action =
+    old.kind === 'income'
+      ? { type: 'income', amount, walletId, label, today: date, interest: old.interest }
+      : old.kind === 'transfer'
+        ? { type: 'transfer', amount, from: walletId, to: a.toWalletId ?? old.toWalletId!, today: date }
+        : old.kind === 'swipe'
+          ? { type: 'swipe', amount, label, today: date }
+          : {
+              type: 'expense',
+              amount,
+              walletId,
+              label,
+              today: date,
+              bucketId: old.undo.bucket?.id,
+              wants: old.undo.wants !== undefined,
+              tithe: old.category === 'tithe',
+            }
+  const result = reducer(base, redo)
+  if (result === base) return s
+  const logged = result.entries[0]
+  const entry: Entry = { ...logged, id: old.id, label, ...(old.category && { category: old.category }) }
+  // A correction must not charge a newer week's wants, or restart the card's billing cycle.
+  const wants = old.undo.wants !== undefined && old.undo.week !== s.wants.resetOn ? base.wants : result.wants
+  const cover = s.buckets.find((b) => b.category === 'cover')
+  const buckets =
+    old.kind === 'swipe' && cover
+      ? result.buckets.map((b) => (b.id === cover.id ? { ...b, dueMonth: cover.dueMonth, dueYear: cover.dueYear } : b))
+      : result.buckets
+  if (wants !== result.wants) entry.undo = { ...logged.undo, wants: old.undo.wants, week: old.undo.week }
+  return { ...result, wants, buckets, entries: s.entries.map((e) => (e.id === old.id ? entry : e)) }
 }
 
 /** Why a payday transfer can't be ticked or unticked right now, or null if it can. */

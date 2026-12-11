@@ -27,6 +27,8 @@ Release builds (`npm run build`) include an app manifest and a service worker, s
 - Interest rates only give an estimate. Balances change when you log interest.
 - Paying a monthly bill, any amount, moves it to next month. An event moves to next year once its target is spent.
 
+Money changes and deletions ask for confirmation first (`useFeedback().ask`), then report in a snackbar. Preferences (language, theme, hidden balances, settings) save at once and only show the snackbar.
+
 The gear icon holds Settings: language (EN / BIS), light or dark, privacy, emergency fund target, incomes, wants cap, backup and reset.
 
 ## Tools
@@ -39,6 +41,9 @@ The gear icon holds Settings: language (EN / BIS), light or dark, privacy, emerg
 - **Debt snowball:** Buckets → Utang. A paid-off installment can move to another debt or goal.
 - **Transfer tips:** shown with the checklist. Update `src/components/TransferTips.tsx` when bank fees change.
 
+- **Phone reminders:** Calendar → Phone reminders opens each due date as a Google Calendar event (bills and debts monthly, goals yearly), so the phone can notify while Gahin is closed. Nothing is synced: changes are made in both places.
+- **Daily expenses:** Overview shows today's spending against the daily budget, with earlier days under Daily history. Quick log can date an entry back.
+- **Edit and delete:** tap an entry you logged by hand (Quick log, bill payments, interest). It restores wallets, buckets and wants. Records the app makes itself, and entries from before this version, are changed where they were made.
 - **Start Next Month:** Buckets → top button. Moves unpaid bills and utang to the chosen month and releases what was saved for those bills.
 - **Privacy mode:** the eye button. Masks amounts on screen; saved data and backups are not encrypted.
 - **Backup / Restore:** Settings. A restore replaces everything after you confirm.
@@ -49,6 +54,10 @@ The gear icon holds Settings: language (EN / BIS), light or dark, privacy, emerg
 - **Clients:** project fees, due dates and timestamped payments. Money owed isn't in Safe to Spend until you log the payment, which credits the wallet. "Undo" takes a payment back out; deleting a project keeps the money.
 - **Card / BNPL swipe:** quick log → Card. Reserves the money in a cover bucket; pay it from Buckets.
 - **Emergency Fund runway:** fund ÷ (monthly bills + utang installments), rounded down.
+
+## Wallet icons
+
+`src/assets/wallets/` holds the 192px app icons of GCash, Maya, GoTyme and SeaBank (now MariBank) from their Google Play listings, saved 2026-12-11. They are their owners' trademarks, used only to tell wallets apart; Gahin is not affiliated with any of them. `cash.svg` is our own drawing.
 
 ## Layout
 

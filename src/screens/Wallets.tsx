@@ -34,7 +34,7 @@ export function Wallets({
       </section>
       <SavingsYield state={state} today={today} dispatch={dispatch} notify={notify} />
       <Analytics entries={state.entries} today={today} />
-      <Ledger entries={state.entries} />
+      <Ledger state={state} today={today} dispatch={dispatch} />
       {editing && (
         <BalanceSheet
           walletId={editing}

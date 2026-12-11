@@ -53,6 +53,13 @@ const isState = shape({
       category: optional(oneOf(...SPEND)),
       interest: optional(flag),
       adjust: optional(flag),
+      undo: optional(
+        shape({
+          bucket: optional(shape({ id: text, saved: int, spent: int, months: int })),
+          wants: optional(amount),
+          week: optional((v) => v === null || isoDay(v)),
+        }),
+      ),
     }),
   ),
   coveredThrough: (v) => v === null || isoDay(v),
