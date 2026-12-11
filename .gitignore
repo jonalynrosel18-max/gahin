@@ -1,0 +1,9 @@
+node_modules
+dist
+*.zip
+.claude/
+*.log
+.env*
+gahin-backup-*.json
+gahin-recovery-*.json
+*.csv

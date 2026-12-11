@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#E6E0D4" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>Gahin — budget, sobre ug utang</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      // Apply the saved theme before the app loads, so dark mode doesn't flash white.
+      try {
+        if (JSON.parse(localStorage.getItem('sobre:v1')).settings.theme === 'dark') document.documentElement.classList.add('dark')
+      } catch {}
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

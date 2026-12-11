@@ -1,0 +1,73 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-paper: #e6e0d4;
+  --color-card: #ffffff;
+  --color-line: #d8cab2;
+  --color-ink: #3b2a16;
+  --color-muted: #6f4f2a;
+  --color-primary: #6f4f2a;
+  --color-on-primary: #ffffff;
+  --color-sage: #7e846b;
+  --color-sage-ink: #5c634b;
+  --color-due: #8f6b3e;
+  --color-tan: #bfa17a;
+  --color-moss: #9aa18f;
+  --color-danger: #a12622;
+}
+
+/* Dark mode swaps the same tokens, so components don't need dark: variants. */
+.dark {
+  color-scheme: dark;
+  --color-paper: #17110b;
+  --color-card: #231b12;
+  --color-line: #3f3224;
+  --color-ink: #f3ede2;
+  --color-muted: #c3b197;
+  --color-primary: #bfa17a;
+  --color-on-primary: #1f1509;
+  --color-sage: #9aa18f;
+  --color-sage-ink: #b8c0a9;
+  --color-due: #d9a86c;
+  --color-tan: #6f4f2a;
+  --color-moss: #7e846b;
+  --color-danger: #f08a80;
+}
+
+body {
+  /* Every peso figure lines up, wherever it appears. */
+  font-variant-numeric: tabular-nums;
+  @apply bg-paper font-sans text-ink antialiased;
+}
+
+button,
+input[type='checkbox'],
+input[type='range'],
+select,
+summary {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-sage);
+  outline-offset: 2px;
+}
+
+input[type='range'],
+input[type='checkbox'] {
+  accent-color: var(--color-sage);
+}
+
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+
+/* Privacy mode: pre-filled amounts are masked until you tap into the field. */
+.hide-amounts input[data-money]:not(:focus) {
+  -webkit-text-security: disc;
+}

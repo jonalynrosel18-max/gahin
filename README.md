@@ -1,0 +1,58 @@
+# Gahin — Jan–Dec sinking funds & envelopes
+
+A mobile-first budgeting prototype for GCash, Maya, GoTyme, SeaBank and Cash.
+Data stays in this browser (`localStorage`). Nothing connects to a real wallet.
+
+```sh
+npm install
+npm run dev      # http://localhost:5173
+npm test
+npm run build
+```
+
+## First launch
+
+Choose your own balances or the sample data. Change a balance later by tapping it in Wallets; the difference is logged as a correction. Settings can erase everything.
+
+## Install and offline
+
+Release builds (`npm run build`) include an app manifest and a service worker, so Gahin can be added to the home screen and opens without a connection. This needs `https` (or `localhost`); a plain `http` address on your network won't do it. Host `dist/` at the root of a domain.
+
+## Money rules
+
+- All amounts are whole centavos.
+- Safe to Spend = total in wallets − saved in buckets − split pay not yet moved − unspent weekly wants.
+- Paydays are the 15th and 30th (end of February). A payday already split isn't counted again.
+- Suggested amounts are rounded up to a whole peso. If pay is short, the soonest due date is funded first.
+- Interest rates only give an estimate. Balances change when you log interest.
+- Paying a monthly bill, any amount, moves it to next month. An event moves to next year once its target is spent.
+
+The gear icon holds Settings: language (EN / BIS), light or dark, privacy, emergency fund target, incomes, wants cap, backup and reset.
+
+## Tools
+
+- **Ikapulo:** quick log → Ikapulo. 10%, 5%, 15% or a manual amount.
+- **Petsa de Peligro Shield:** (Safe to Spend − unfunded dues before payday) ÷ days until payday.
+- **Paliton Ba Nako?:** preview only; borrows from the latest-due bucket first.
+- **13th Month:** Sweldo Split → simulator. Option A pays the smallest debt first, B funds events soonest first.
+- **Debt snowball:** Buckets → Utang. A paid-off installment can move to another debt or goal.
+- **Transfer tips:** shown with the checklist. Update `src/components/TransferTips.tsx` when bank fees change.
+
+- **Start Next Month:** Buckets → top button. Moves unpaid bills and utang to the chosen month and releases what was saved for those bills.
+- **Privacy mode:** the eye button. Masks amounts on screen; saved data and backups are not encrypted.
+- **Backup / Restore:** Settings. A restore replaces everything after you confirm.
+- **CSV export:** Settings. One file for balances, buckets and debts; one for the activity log.
+- **Projected cashflow:** Sweldo Split. Income minus bills, debts, yearly goals and the wants cap, Jan–Dec.
+- **Wants cap:** a weekly envelope. Quick log → Expense → Guilt-free wants; "New week" refills it.
+- **Interest and analytics:** Wallets. Entries logged before this version count as "Other" unless they are tithes or utang.
+- **Clients:** project fees, due dates and timestamped payments. Money owed isn't in Safe to Spend until you log the payment, which credits the wallet. "Undo" takes a payment back out; deleting a project keeps the money.
+- **Card / BNPL swipe:** quick log → Card. Reserves the money in a cover bucket; pay it from Buckets.
+- **Emergency Fund runway:** fund ÷ (monthly bills + utang installments), rounded down.
+
+## Layout
+
+- `src/lib` — money, dates, budget rules (a reducer), SMS parser, storage, translations (`i18n.ts`, `bis.ts`)
+- `src/components` — one file per sheet or section
+
+New text on screen goes through `t('English')`, with its Bisaya added to `src/lib/bis.ts`.
+- `src/screens` — Overview, Buckets, Wallets
