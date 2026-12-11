@@ -19,7 +19,7 @@ export function Splash() {
       onClick={() => setOpen(false)}
       className="splash fixed inset-0 z-50 flex flex-col items-center justify-center bg-paper"
     >
-      <Envelope className="w-44" />
+      <Envelope className="w-32" />
       <p className="rise mt-4 font-display text-4xl font-bold pl-[0.35em] tracking-[0.35em] text-primary [--delay:0.9s]">GAHIN</p>
       <p className="rise mt-2 text-sm text-muted [--delay:1.2s]">{t('Every peso, in its own envelope.')}</p>
     </div>
